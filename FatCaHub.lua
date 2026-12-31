@@ -212,57 +212,72 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
--- --- TWEEN ĐẾN NGƯỜI CHƠI ---
-local function TweenToPosition(targetCFrame)
+-- --- TWEEN BÁM ĐUỔI THEO THỜI GIAN THỰC (CHUẨN SCRIPT HUB LỚN) ---
+local ActiveTween = nil
+local TweenConnection = nil
+local NoclipConnection = nil
+
+local function StopTween()
+    if TweenConnection then
+        TweenConnection:Disconnect()
+        TweenConnection = nil
+    end
+    if NoclipConnection then
+        NoclipConnection:Disconnect()
+        NoclipConnection = nil
+    end
+    if ActiveTween then
+        pcall(function() ActiveTween:Cancel() end)
+        ActiveTween = nil
+    end
+end
+
+local function TweenToPlayer(targetPlayer)
+    StopTween()
+    
     local char, root, hum = CharacterManager.Get()
     if not char or not root then return end
     
-    local distance = (root.Position - targetCFrame.Position).Magnitude
-    local speed = 350
-    local timeToTravel = distance / speed
-    
-    local tweenInfo = TweenInfo.new(timeToTravel, Enum.EasingStyle.Linear)
-    local tween = TweenService:Create(root, tweenInfo, {CFrame = targetCFrame})
-    
-    local connection
-    connection = RunService.Stepped:Connect(function()
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") then
-                part.CanCollide = false
-            end
-        end
-    end)
-    
-    tween:Play()
-    tween.Completed:Wait()
-    if connection then connection:Disconnect() end
-end
-
--- --- THEO DÕI VÀ BAY THEO NGƯỜI CHƠI (AUTO FOLLOW) ---
-local AutoFollowEnabled = false
-local selectedTargetPlayer = nil
-
-task.spawn(function()
-    while task.wait() do
+    -- Noclip liên tục khi đang bay
+    NoclipConnection = RunService.Stepped:Connect(function()
         pcall(function()
-            if AutoFollowEnabled and selectedTargetPlayer then
-                local targetP = Players:FindFirstChild(selectedTargetPlayer)
-                if targetP and targetP.Character and targetP.Character:FindFirstChild("HumanoidRootPart") then
-                    local char, root, hum = CharacterManager.Get()
-                    if char and root then
-                        -- Tắt va chạm để bay xuyên tường
-                        for _, part in ipairs(char:GetDescendants()) do
-                            if part:IsA("BasePart") then part.CanCollide = false end
-                        end
-                        -- Bám sát theo mục tiêu (cách đầu 5 stud)
-                        local targetCF = targetP.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0)
-                        root.CFrame = targetCF
-                    end
-                end
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = false end
             end
         end)
-    end
-end)
+    end)
+    
+    -- Cập nhật đường bay liên tục theo vị trí mới của mục tiêu
+    TweenConnection = RunService.RenderStepped:Connect(function()
+        pcall(function()
+            if not targetPlayer or not targetPlayer.Character or not targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                StopTween()
+                return
+            end
+            
+            local targetRoot = targetPlayer.Character.HumanoidRootPart
+            local distance = (root.Position - targetRoot.Position).Magnitude
+            
+            if distance > 10 then
+                if not ActiveTween then
+                    local speed = 350
+                    local timeDuration = distance / speed
+                    local tweenInfo = TweenInfo.new(timeDuration, Enum.EasingStyle.Linear)
+                    local tween = TweenService:Create(root, tweenInfo, {CFrame = targetRoot.CFrame + Vector3.new(0, 5, 0)})
+                    
+                    ActiveTween = tween
+                    tween:Play()
+                    
+                    tween.Completed:Connect(function()
+                        ActiveTween = nil
+                    end)
+                end
+            else
+                StopTween()
+            end
+        end)
+    end)
+end
 
 -- --- NHẢY LIÊN TỤC TRÊN KHÔNG (INFINITE JUMP) ---
 local InfJumpEnabled = false
@@ -396,6 +411,7 @@ local function BuildUI()
             Text = "Chọn..."
         })
         
+        local selectedTargetPlayer = nil
         playerDropdown:OnChanged(function(value)
             selectedTargetPlayer = value
         end)
@@ -411,27 +427,27 @@ local function BuildUI()
         
         Tabs.TeleportPvP:AddButton({
             Title = "Bay đến người chơi",
-            Description = "Tween mượt mà đến vị trí người chơi đã chọn",
+            Description = "Tween bám đuổi theo thời gian thực",
             Callback = function()
                 if not selectedTargetPlayer then return end
                 local targetP = Players:FindFirstChild(selectedTargetPlayer)
-                if targetP and targetP.Character and targetP.Character:FindFirstChild("HumanoidRootPart") then
-                    local targetCF = targetP.Character.HumanoidRootPart.CFrame
-                    TweenToPosition(targetCF + Vector3.new(0, 5, 0))
-                    Fluent:Notify({ Title = "Teleport", Content = "Đã bay đến " .. selectedTargetPlayer, Duration = 3 })
+                if targetP then
+                    TweenToPlayer(targetP)
+                    Fluent:Notify({ Title = "Teleport", Content = "Đang bay đến " .. selectedTargetPlayer, Duration = 3 })
                 else
                     Fluent:Notify({ Title = "Lỗi", Content = "Không tìm thấy người chơi này!", Duration = 3 })
                 end
             end
         })
         
-        Tabs.TeleportPvP:AddToggle("AutoFollowToggle", {
-            Title = "Theo dõi & Bay theo người chơi",
-            Description = "Tự động bay bám theo sát gót người chơi đã chọn",
-            Default = false
-        }):OnChanged(function(v)
-            AutoFollowEnabled = v
-        end)
+        Tabs.TeleportPvP:AddButton({
+            Title = "Dừng bay / Hủy bám đuổi",
+            Description = "Dừng ngay lập tức quá trình tween",
+            Callback = function()
+                StopTween()
+                Fluent:Notify({ Title = "Teleport", Content = "Đã dừng bay!", Duration = 2 })
+            end
+        })
         
         Tabs.TeleportPvP:AddSection("Movement Extra")
         Tabs.TeleportPvP:AddToggle("InfiniteJump", {
@@ -525,7 +541,7 @@ local function SetupConfigManager()
         if not autoSaveActive then return end
         if saveThread then task.cancel(saveThread) end
 
-        saveThread = task.delay(0.5, function()
+        saveThread = task.delay(0.5, function`()
             pcall(function()
                 SaveManager:Save(DEFAULT_CONFIG)
             end)
