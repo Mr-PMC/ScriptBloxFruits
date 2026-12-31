@@ -203,7 +203,7 @@ RunService.Stepped:Connect(function()
             local char = LocalPlayer.Character
             if char then
                 for _, part in ipairs(char:GetDescendants()) do
-                    if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                    if part:IsA("BasePart") then
                         part.CanCollide = false
                     end
                 end
@@ -212,87 +212,8 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
--- --- TÍNH NĂNG 1: AUTO FOLLOW / TWEEN ĐẾN NGƯỜI CHƠI (CHUẨN REDZ/HOHO HUB) ---
-local AutoFollowPlayerEnabled = false
-local selectedTargetPlayer = nil
-local FollowConnection = nil
-local NoclipConnection = nil
-
-local function StopTweenToPlayer()
-    if FollowConnection then
-        FollowConnection:Disconnect()
-        FollowConnection = nil
-    end
-    if NoclipConnection then
-        NoclipConnection:Disconnect()
-        NoclipConnection = nil
-    end
-end
-
-local function StartTweenToPlayer(targetPlayerName)
-    StopTweenToPlayer()
-    
-    -- Bật noclip khi bay để không kẹt tường
-    NoclipConnection = RunService.Stepped:Connect(function()
-        pcall(function()
-            local char = LocalPlayer.Character
-            if char then
-                for _, part in ipairs(char:GetDescendants()) do
-                    if part:IsA("BasePart") then part.CanCollide = false end
-                end
-            end
-        end)
-    end)
-    
-    -- Dùng RenderStepped bám đuổi theo thời gian thực (Mượt mà, không bị kẹt thread, không bay lung tung)
-    FollowConnection = RunService.RenderStepped:Connect(function(dt)
-        pcall(function()
-            if not AutoFollowPlayerEnabled then
-                StopTweenToPlayer()
-                return
-            end
-            
-            local targetP = Players:FindFirstChild(targetPlayerName)
-            if not targetP or not targetP.Character or not targetP.Character:FindFirstChild("HumanoidRootPart") then
-                return
-            end
-            
-            local char, root, hum = CharacterManager.Get()
-            if not char or not root then return end
-            
-            local targetRoot = targetP.Character.HumanoidRootPart
-            local targetCF = targetRoot.CFrame + Vector3.new(0, 30, 0) -- Độ cao 30 studs an toàn
-            
-            local distance = (root.Position - targetCF.Position).Magnitude
-            if distance > 5 then
-                local speed = 350
-                local alpha = math.clamp(dt * (speed / distance), 0, 1)
-                root.CFrame = root.CFrame:Lerp(targetCF, alpha)
-                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-            end
-        end)
-    end)
-end
-
--- Tự động ngắt khi người chơi chết/reset
-LocalPlayer.CharacterAdded:Connect(function()
-    StopTweenToPlayer()
-    AutoFollowPlayerEnabled = false
-end)
-
--- --- TÍNH NĂNG 2: NHẢY VÔ HẠN (CHUẨN HUB LỚN) ---
-local InfJumpEnabled = false
-UserInputService.JumpRequest:Connect(function()
-    if InfJumpEnabled then
-        local _, _, hum = CharacterManager.Get()
-        if hum then
-            hum:ChangeState(Enum.HumanoidStateType.Jumping)
-        end
-    end
-end)
-
 -- ====================================================================
--- HỆ THỐNG ANTI-LAVA
+-- HỆ THỐNG ANTI-LAVA CHUẨN XÁC & AN TOÀN (TÍCH HỢP SẴN)
 -- ====================================================================
 local LavaManager = {
     Enabled = false,
@@ -393,77 +314,6 @@ local function BuildUI()
             Description = "Đi xuyên tường/vật cản",
             Default = false
         })
-        
-        Tabs.TeleportPvP:AddSection("Player Teleport & Follow")
-        
-        local function GetPlayerList()
-            local list = {}
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LocalPlayer then
-                    table.insert(list, p.Name)
-                end
-            end
-            if #list == 0 then table.insert(list, "Trống") end
-            return list
-        end
-        
-        local playerDropdown = Tabs.TeleportPvP:AddDropdown("SelectPlayerTarget", {
-            Title = "Chọn người chơi",
-            Values = GetPlayerList(),
-            Default = 1,
-            Multi = false,
-            Text = "Chọn..."
-        })
-        
-        playerDropdown:OnChanged(function(value)
-            if value ~= "Trống" then
-                selectedTargetPlayer = value
-                if AutoFollowPlayerEnabled and selectedTargetPlayer then
-                    StartTweenToPlayer(selectedTargetPlayer)
-                end
-            end
-        end)
-        
-        Tabs.TeleportPvP:AddButton({
-            Title = "Làm mới danh sách người chơi",
-            Description = "Quét lại danh sách player trong server",
-            Callback = function()
-                playerDropdown:SetValues(GetPlayerList())
-                Fluent:Notify({ Title = "Refresh", Content = "Đã cập nhật danh sách người chơi!", Duration = 3 })
-            end
-        })
-        
-        Tabs.TeleportPvP:AddToggle("AutoFollowToggle", {
-            Title = "Bay đến / Bám theo người chơi",
-            Description = "Bật để tự động bay bám theo, tắt để dừng ngay lập tức",
-            Default = false
-        }):OnChanged(function(v)
-            AutoFollowPlayerEnabled = v
-            if v then
-                if not selectedTargetPlayer and playerDropdown.Value and playerDropdown.Value ~= "Trống" then
-                    selectedTargetPlayer = playerDropdown.Value
-                end
-                
-                if selectedTargetPlayer and selectedTargetPlayer ~= "Trống" then
-                    StartTweenToPlayer(selectedTargetPlayer)
-                    Fluent:Notify({ Title = "Auto Follow", Content = "Đang bay theo " .. selectedTargetPlayer, Duration = 3 })
-                else
-                    Fluent:Notify({ Title = "Lỗi", Content = "Vui lòng chọn người chơi trước!", Duration = 3 })
-                end
-            else
-                StopTweenToPlayer()
-                Fluent:Notify({ Title = "Auto Follow", Content = "Đã dừng bay theo người chơi!", Duration = 2 })
-            end
-        end)
-        
-        Tabs.TeleportPvP:AddSection("Movement Extra")
-        Tabs.TeleportPvP:AddToggle("InfiniteJump", {
-            Title = "Nhảy liên tục trên không",
-            Description = "Nhảy liên tục không bị rớt xuống đất",
-            Default = false
-        }):OnChanged(function(v)
-            InfJumpEnabled = v
-        end)
     end
 
     if Tabs.SettingUI then
