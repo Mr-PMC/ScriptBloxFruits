@@ -237,7 +237,7 @@ local function SetupConfigManager()
     InterfaceManager:SetFolder("FatCatHub")
     SaveManager:IgnoreThemeSettings()
     SaveManager:SetIgnoreIndexes({})
-    InterfaceManager:BuildInterfaceSection(Tabs.Setting)
+    InterfaceManager:BuildInterfaceSection(Tabs.SettingUI)
 
     pcall(function()
         SaveManager:Load(DEFAULT_CONFIG)
