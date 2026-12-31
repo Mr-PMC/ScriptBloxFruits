@@ -154,7 +154,7 @@ local DEFAULT_CONFIG = "BloxFruit_" .. LocalPlayer.Name
 local autoSaveActive = true
 
 -- ====================================================================
--- 6. CHỖ CODE CÁC HÀM CHẠY LÀM VIỆC CHÍNH
+-- 6. CHỖ CODE CÁC HÀM CHẠY LÀM VIỆC CHÍNH (ĐÃ TỐI ƯU AN TOÀN)
 -- ====================================================================
 LocalPlayer.Idled:Connect(function()
     if Fluent.Options and Fluent.Options.AntiAFK and Fluent.Options.AntiAFK.Value then
@@ -197,13 +197,14 @@ task.spawn(function()
     end
 end)
 
+-- Chỉ chạy Noclip khi thực sự được bật trên UI
 RunService.Stepped:Connect(function()
     pcall(function()
         if Fluent.Options and Fluent.Options.Noclip and Fluent.Options.Noclip.Value then
             local char = LocalPlayer.Character
             if char then
                 for _, part in ipairs(char:GetDescendants()) do
-                    if part:IsA("BasePart") then
+                    if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
                         part.CanCollide = false
                     end
                 end
@@ -213,7 +214,7 @@ RunService.Stepped:Connect(function()
 end)
 
 -- ====================================================================
--- HỆ THỐNG ANTI-LAVA CHUẨN XÁC & AN TOÀN (TÍCH HỢP SẴN)
+-- HỆ THỐNG ANTI-LAVA CHUẨN XÁC & AN TOÀN
 -- ====================================================================
 local LavaManager = {
     Enabled = false,
