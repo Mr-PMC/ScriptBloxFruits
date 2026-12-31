@@ -277,13 +277,20 @@ end
 
 -- --- NHẢY LIÊN TỤC TRÊN KHÔNG (INFINITE JUMP) ---
 local InfJumpEnabled = false
-UserInputService.JumpRequest:Connect(function()
-    if InfJumpEnabled then
-        local char, root, hum = CharacterManager.Get()
-        if root then
-            root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 50, root.AssemblyLinearVelocity.Z)
+
+RunService.RenderStepped:Connect(function()
+    pcall(function()
+        if InfJumpEnabled then
+            -- Kiểm tra xem người chơi có đang giữ phím Space không
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                local char, root, hum = CharacterManager.Get()
+                if root then
+                    -- Ép vận tốc trục Y bay lên liên tục khi đang giữ/bấm Space
+                    root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 60, root.AssemblyLinearVelocity.Z)
+                end
+            end
         end
-    end
+    end)
 end)
 
 -- --- HỆ THỐNG ANTI-LAVA ---
