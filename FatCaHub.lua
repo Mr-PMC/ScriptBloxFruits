@@ -78,36 +78,6 @@ local function GetNetRemotes()
 end
 
 -- ====================================================================
--- HỆ THỐNG INFINITE JUMP (NHẢY VÔ HẠN / LỘN MÈO LIÊN TỤC)
--- ====================================================================
-local InfiniteJumpManager = {
-    Connection = nil
-}
-
-function InfiniteJumpManager.Init()
-    InfiniteJumpManager.Connection = UserInputService.JumpRequest:Connect(function()
-        -- Kiểm tra trạng thái Toggle từ Fluent UI Options
-        if Fluent.Options and Fluent.Options.InfiniteJump and Fluent.Options.InfiniteJump.Value then
-            local char, root, hum = CharacterManager.Get()
-            if hum then
-                hum:ChangeState(Enum.HumanoidStateType.Jumping)
-            end
-        end
-    end)
-end
-
-InfiniteJumpManager.Init()
-
--- Tự động reset kết nối khi nhân vật chết và hồi sinh
-LocalPlayer.CharacterAdded:Connect(function()
-    if InfiniteJumpManager.Connection then
-        InfiniteJumpManager.Connection:Disconnect()
-    end
-    task.wait(0.5)
-    InfiniteJumpManager.Init()
-end)
-
--- ====================================================================
 -- 5. KHỞI TẠO FRAMEWORK FLUENT UI & TABS
 -- ====================================================================
 local function SafeLoad(url, name)
@@ -145,7 +115,7 @@ local Window = Fluent:CreateWindow({
     SubTitle = "v2.5 Full Edition | Sea " .. tostring(currentSea),
     TabWidth = 160,
     Size = UDim2.fromOffset(580, 320),
-    Acrylic = true,
+    Acrylic = false, -- Đã tắt Acrylic để không tạo Part kính trước Camera gây lỗi ngược hướng chiêu
     ToggleIcon = "rbxassetid://13717478897",
     ToggleIconSize = UDim2.fromOffset(40, 40),
 })
@@ -186,6 +156,17 @@ local autoSaveActive = true
 -- ====================================================================
 -- 6. CHỖ CODE CÁC HÀM CHẠY LÀM VIỆC CHÍNH
 -- ====================================================================
+
+-- Infinite Jump (Đặt đúng vị trí sau khi đã load Fluent)
+UserInputService.JumpRequest:Connect(function()
+    if Fluent.Options and Fluent.Options.InfiniteJump and Fluent.Options.InfiniteJump.Value then
+        local _, _, hum = CharacterManager.Get()
+        if hum then
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
 LocalPlayer.Idled:Connect(function()
     if Fluent.Options and Fluent.Options.AntiAFK and Fluent.Options.AntiAFK.Value then
         pcall(function()
@@ -345,7 +326,6 @@ local function BuildUI()
             Default = false
         })
         
-        -- Tích hợp nút Toggle Infinite Jump vào Tab Teleport & PvP
         Tabs.TeleportPvP:AddToggle("InfiniteJump", {
             Title = "Infinite Jump",
             Description = "Nhảy vô hạn, lộn mèo liên tục trên không",
