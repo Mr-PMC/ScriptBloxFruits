@@ -233,7 +233,6 @@ end
 local function StartTweenToPlayer(targetPlayerName)
     StopTweenToPlayer()
     
-    -- Bật noclip liên tục khi bay
     NoclipConnection = RunService.Stepped:Connect(function()
         pcall(function()
             local char = LocalPlayer.Character
@@ -261,39 +260,36 @@ local function StartTweenToPlayer(targetPlayerName)
             if not char or not root then return end
             
             local targetRoot = targetP.Character.HumanoidRootPart
-            -- Bay cao hơn đầu mục tiêu 30 studs, tuyệt đối không bị dìm sát mặt biển
             local targetCF = targetRoot.CFrame + Vector3.new(0, 30, 0)
             
             local distance = (root.Position - targetCF.Position).Magnitude
             if distance > 5 then
-                local speed = 350 -- Tốc độ bay mượt mà
+                local speed = 350
                 local alpha = math.clamp(dt * (speed / distance), 0, 1)
                 root.CFrame = root.CFrame:Lerp(targetCF, alpha)
-                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0) -- Khóa trọng lực khi đang bay
+                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
             end
         end)
     end)
 end
 
 -- ====================================================================
--- NHẢY LIÊN TỤC TRÊN KHÔNG (BYPASS ROBLOX ANTI-FLY)
+-- NHẢY LIÊN TỤC TRÊN KHÔNG (BẢN FIX HỖ TRỢ CẢ MOBILE & PC)
 -- ====================================================================
 local InfJumpEnabled = false
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if not InfJumpEnabled then return end
     
-    -- Kiểm tra nếu bấm phím Space (PC) hoặc bấm nút nhảy / màn hình (Mobile có thể bắt qua JumpRequest)
     if input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch then
         local char, root, hum = CharacterManager.Get()
         if hum and root then
-            -- Ép Humanoid nhảy bất chấp đang ở trên không
             hum:ChangeState(Enum.HumanoidStateType.Jumping)
-            -- Đẩy vận tốc bay lên để không bị rớt
             root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 60, root.AssemblyLinearVelocity.Z)
         end
     end
 end)
+
 -- --- HỆ THỐNG ANTI-LAVA ---
 local LavaManager = {
     Enabled = false,
@@ -417,7 +413,6 @@ local function BuildUI()
         
         playerDropdown:OnChanged(function(value)
             selectedTargetPlayer = value
-            -- Nếu đang bật toggle bay mà đổi người, tự động chuyển mục tiêu sang người mới
             if AutoFollowPlayerEnabled and selectedTargetPlayer then
                 StartTweenToPlayer(selectedTargetPlayer)
             end
@@ -439,6 +434,11 @@ local function BuildUI()
         }):OnChanged(function(v)
             AutoFollowPlayerEnabled = v
             if v then
+                -- Lấy giá trị hiện tại từ Dropdown nếu biến selectedTargetPlayer chưa kịp nhận
+                if not selectedTargetPlayer and playerDropdown.Value then
+                    selectedTargetPlayer = playerDropdown.Value
+                end
+                
                 if selectedTargetPlayer then
                     StartTweenToPlayer(selectedTargetPlayer)
                     Fluent:Notify({ Title = "Auto Follow", Content = "Đang bay theo " .. selectedTargetPlayer, Duration = 3 })
@@ -521,6 +521,7 @@ local function SetupConfigManager()
     pcall(function()
         SaveManager:SetLibrary(Fluent)
         InterfaceManager:SetLibrary(Fluent)
+        SaveManager:IfQuery and SaveManager:IgnoreThemeSettings() or nil
         SaveManager:SetFolder("FatCatHub")
         InterfaceManager:SetFolder("FatCatHub")
         SaveManager:IgnoreThemeSettings()
