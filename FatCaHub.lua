@@ -80,9 +80,35 @@ end
 -- ====================================================================
 -- 5. KHỞI TẠO FRAMEWORK FLUENT UI & TABS
 -- ====================================================================
-local Fluent = loadstring(game:HttpGet("https://raw.githubusercontent.com/Mr-PMC/FluentUI/refs/heads/master/main.lua"))()
-local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/Mr-PMC/FluentUI/refs/heads/master/Addons/SaveManager.lua"))()
-local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/Mr-PMC/FluentUI/refs/heads/master/Addons/InterfaceManager.lua"))()
+local function SafeLoad(url, name)
+    local ok, src = pcall(function()
+        return game:HttpGet(url)
+    end)
+    if not ok or type(src) ~= "string" or #src == 0 then
+        warn("[Fat Cat Hub] Không tải được " .. name)
+        return nil
+    end
+    local fn, loadErr = loadstring(src)
+    if not fn then
+        warn("[Fat Cat Hub] Lỗi biên dịch " .. name .. ":", loadErr)
+        return nil
+    end
+    local runOk, mod = pcall(fn)
+    if not runOk then
+        warn("[Fat Cat Hub] Lỗi thực thi " .. name .. ":", mod)
+        return nil
+    end
+    return mod
+end
+
+local Fluent = SafeLoad("https://raw.githubusercontent.com/Mr-PMC/FluentUI/refs/heads/master/main.lua", "FluentUI")
+local SaveManager = SafeLoad("https://raw.githubusercontent.com/Mr-PMC/FluentUI/refs/heads/master/Addons/SaveManager.lua", "SaveManager")
+local InterfaceManager = SafeLoad("https://raw.githubusercontent.com/Mr-PMC/FluentUI/refs/heads/master/Addons/InterfaceManager.lua", "InterfaceManager")
+
+if not Fluent or type(Fluent.CreateWindow) ~= "function" then
+    warn("[Fat Cat Hub] FluentUI không khả dụng, dừng khởi tạo.")
+    return
+end
 
 local Window = Fluent:CreateWindow({
     Title = "Fat Cat Hub",
@@ -100,21 +126,28 @@ local TabDefinitions = {
     {"Farm", "Farm", "sword"},
     {"Event", "Event", "calendar"},
     {"StackFarming", "Stack Farming", "layers"},
-    {"Quest/Item", "Quest & Item", "scroll"},
-    {"HopServer/Farm", "Hop Server & Farm", "server"},
-    {"ESP/Stats", "ESP & Stats", "eye"},
-    {"Fruits/Raid", "Fruits & Raid", "apple"},
-    {"Teleport/PvP", "Teleport & PvP", "map-pin"},
+    {"QuestItem", "Quest & Item", "scroll"},
+    {"ServerHopFarm", "Hop Server & Farm", "server"},
+    {"ESPStats", "ESP & Stats", "eye"},
+    {"FruitRaid", "Fruits & Raid", "apple"},
+    {"TeleportPvP", "Teleport & PvP", "map-pin"},
     {"UpgradeRace", "Upgrade Race", "git-fork"},
-    {"Draco/Prehistoric", "Upgrade Race", "git-fork"},
+    {"DracoPrehistoric", "Draco & Prehistoric", "git-fork"},
     {"SeaEvent", "Sea Events", "waves"},
-    {"Settings/UI", "Settings & UI", "settings"},
+    {"SettingUI", "Settings & UI", "settings"},
     {"DiscordWebhook", "Discord Webhook", "message-circle"}
 }
 
 local Tabs = {}
 for _, tabData in ipairs(TabDefinitions) do
-    Tabs[tabData[1]] = Window:AddTab({ Title = tabData[2], Icon = tabData[3] })
+    local okTab, tab = pcall(function()
+        return Window:AddTab({ Title = tabData[2], Icon = tabData[3] })
+    end)
+    if okTab and tab then
+        Tabs[tabData[1]] = tab
+    else
+        warn("[Fat Cat Hub] Lỗi tạo tab:", tabData[1])
+    end
 end
 
 local DEFAULT_CONFIG = "BloxFruit_" .. LocalPlayer.Name
@@ -183,63 +216,73 @@ end)
 -- 7. GIAO DIỆN HIỆN TRÊN MÀN HÌNH VÀ CÁC HÀM LÀM VIỆC PHỤ
 -- ====================================================================
 local function BuildUI()
-    Tabs.TeleportPvP:AddSection("PvP Mechanics")
-    Tabs.TeleportPvP:AddToggle("Noclip", {
-        Title = "No Clip",
-        Description = "Đi xuyên tường/vật cản",
-        Default = false
-    })
+    if Tabs.TeleportPvP then
+        Tabs.TeleportPvP:AddSection("PvP Mechanics")
+        Tabs.TeleportPvP:AddToggle("Noclip", {
+            Title = "No Clip",
+            Description = "Đi xuyên tường/vật cản",
+            Default = false
+        })
+    end
 
-    Tabs.Settings/UI:AddSection("Config File")
-    Tabs.Settings/UI:AddButton({
-        Title = "Reset Config",
-        Description = "Xóa tệp cấu hình đã lưu",
-        Callback = function()
-            autoSaveActive = false
-            pcall(function()
-                local filePath = "FatCatHub/settings/" .. DEFAULT_CONFIG .. ".json"
-                if isfile and isfile(filePath) then
-                    delfile(filePath)
-                end
-            end)
-            Fluent:Notify({
-                Title = "Fat Cat Hub",
-                Content = "Config deleted!",
-                Duration = 5
-            })
-        end
-    })
+    if Tabs.SettingUI then
+        Tabs.SettingUI:AddSection("Config File")
+        Tabs.SettingUI:AddButton({
+            Title = "Reset Config",
+            Description = "Xóa tệp cấu hình đã lưu",
+            Callback = function()
+                autoSaveActive = false
+                pcall(function()
+                    local filePath = "FatCatHub/settings/" .. DEFAULT_CONFIG .. ".json"
+                    if isfile and isfile(filePath) then
+                        delfile(filePath)
+                    end
+                end)
+                Fluent:Notify({
+                    Title = "Fat Cat Hub",
+                    Content = "Config deleted!",
+                    Duration = 5
+                })
+            end
+        })
 
-    Tabs.Settings/UI:AddSection("Automation & Protection")
-    Tabs.Settings/UI:AddToggle("AutoBuso", {
-        Title = "Auto Turn On Buso",
-        Description = "Tự động bật Haki Vũ Trang",
-        Default = true
-    })
+        Tabs.SettingUI:AddSection("Automation & Protection")
+        Tabs.SettingUI:AddToggle("AutoBuso", {
+            Title = "Auto Turn On Buso",
+            Description = "Tự động bật Haki Vũ Trang",
+            Default = true
+        })
 
-    Tabs.Settings/UI:AddToggle("AutoKen", {
-        Title = "Auto Turn On Ken",
-        Description = "Tự động bật Haki Quan Sát",
-        Default = true
-    })
+        Tabs.SettingUI:AddToggle("AutoKen", {
+            Title = "Auto Turn On Ken",
+            Description = "Tự động bật Haki Quan Sát",
+            Default = true
+        })
 
-    Tabs.Settings/UI:AddToggle("AntiAFK", {
-        Title = "Anti AFK",
-        Description = "Chống văng game khi treo máy",
-        Default = true
-    })
+        Tabs.SettingUI:AddToggle("AntiAFK", {
+            Title = "Anti AFK",
+            Description = "Chống văng game khi treo máy",
+            Default = true
+        })
+    end
 end
 
 local function SetupConfigManager()
-    SaveManager:SetLibrary(Fluent)
-    InterfaceManager:SetLibrary(Fluent)
-    SaveManager:SetFolder("FatCatHub")
-    InterfaceManager:SetFolder("FatCatHub")
-    SaveManager:IgnoreThemeSettings()
-    SaveManager:SetIgnoreIndexes({})
+    if not SaveManager or not InterfaceManager or not Tabs.SettingUI then
+        return
+    end
+
+    pcall(function()
+        SaveManager:SetLibrary(Fluent)
+        InterfaceManager:SetLibrary(Fluent)
+        SaveManager:SetFolder("FatCatHub")
+        InterfaceManager:SetFolder("FatCatHub")
+        SaveManager:IgnoreThemeSettings()
+        SaveManager:SetIgnoreIndexes({})
+    end)
 
     local ok, err = pcall(function()
-        InterfaceManager:BuildInterfaceSection(Tabs.Settings/UI)
+        InterfaceManager:BuildInterfaceSection(Tabs.SettingUI)
     end)
     if not ok then
         warn("[Fat Cat Hub] InterfaceManager lỗi:", err)
@@ -277,7 +320,9 @@ end
 BuildUI()
 SetupConfigManager()
 
-Window:SelectTab(1)
+pcall(function()
+    Window:SelectTab(1)
+end)
 
 Fluent:Notify({
     Title = "Fat Cat Hub",
