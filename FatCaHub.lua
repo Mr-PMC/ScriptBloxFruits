@@ -100,14 +100,15 @@ local TabDefinitions = {
     {"Farm", "Farm", "sword"},
     {"Event", "Event", "calendar"},
     {"StackFarming", "Stack Farming", "layers"},
-    {"QuestItem", "Quest & Item", "scroll"},
-    {"ServerHopFarm", "Hop Server & Farm", "server"},
-    {"ESPStats", "ESP & Stats", "eye"},
-    {"FruitRaid", "Fruits & Raid", "apple"},
-    {"TeleportPvP", "Teleport & PvP", "map-pin"},
-    {"UpgradeRace", "Upgrade Race", "dna"},
+    {"Quest/Item", "Quest & Item", "scroll"},
+    {"HopServer/Farm", "Hop Server & Farm", "server"},
+    {"ESP/Stats", "ESP & Stats", "eye"},
+    {"Fruits/Raid", "Fruits & Raid", "apple"},
+    {"Teleport/PvP", "Teleport & PvP", "map-pin"},
+    {"UpgradeRace", "Upgrade Race", "git-fork"},
+    {"Draco/Prehistoric", "Upgrade Race", "git-fork"},
     {"SeaEvent", "Sea Events", "waves"},
-    {"SettingUI", "Settings & UI", "settings"},
+    {"Setting/UI", "Settings & UI", "settings"},
     {"DiscordWebhook", "Discord Webhook", "message-circle"}
 }
 
@@ -189,8 +190,8 @@ local function BuildUI()
         Default = false
     })
 
-    Tabs.SettingUI:AddSection("Config File")
-    Tabs.SettingUI:AddButton({
+    Tabs.Setting/UI:AddSection("Config File")
+    Tabs.Setting/UI:AddButton({
         Title = "Reset Config",
         Description = "Xóa tệp cấu hình đã lưu",
         Callback = function()
@@ -209,20 +210,20 @@ local function BuildUI()
         end
     })
 
-    Tabs.SettingUI:AddSection("Automation & Protection")
-    Tabs.SettingUI:AddToggle("AutoBuso", {
+    Tabs.Setting/UI:AddSection("Automation & Protection")
+    Tabs.Setting/UI:AddToggle("AutoBuso", {
         Title = "Auto Turn On Buso",
         Description = "Tự động bật Haki Vũ Trang",
         Default = true
     })
 
-    Tabs.SettingUI:AddToggle("AutoKen", {
+    Tabs.Setting/UI:AddToggle("AutoKen", {
         Title = "Auto Turn On Ken",
         Description = "Tự động bật Haki Quan Sát",
         Default = true
     })
 
-    Tabs.SettingUI:AddToggle("AntiAFK", {
+    Tabs.Setting/UI:AddToggle("AntiAFK", {
         Title = "Anti AFK",
         Description = "Chống văng game khi treo máy",
         Default = true
@@ -238,7 +239,7 @@ local function SetupConfigManager()
     SaveManager:SetIgnoreIndexes({})
 
     local ok, err = pcall(function()
-        InterfaceManager:BuildInterfaceSection(Tabs.SettingUI)
+        InterfaceManager:BuildInterfaceSection(Tabs.Setting/UI)
     end)
     if not ok then
         warn("[Fat Cat Hub] InterfaceManager lỗi:", err)
