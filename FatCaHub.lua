@@ -132,10 +132,10 @@ local TabDefinitions = {
     {"FruitRaid", "Fruits & Raid", "apple"},
     {"TeleportPvP", "Teleport & PvP", "map-pin"},
     {"UpgradeRace", "Upgrade Race", "git-fork"},
-    {"DracoPrehistoric", "Draco & Prehistoric", "git-fork"},
+    {"DracoPrehistoric", "Draco & Prehistoric", "bone"},
     {"SeaEvent", "Sea Events", "waves"},
     {"SettingUI", "Settings & UI", "settings"},
-    {"DiscordWebhook", "Discord Webhook", "message-circle"}
+    {"DiscordWebhook", "Discord Webhook", "bell"}
 }
 
 local Tabs = {}
