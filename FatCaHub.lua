@@ -276,20 +276,24 @@ local function StartTweenToPlayer(targetPlayerName)
 end
 
 -- ====================================================================
--- NHẢY LIÊN TỤC TRÊN KHÔNG (BẢN FIX HỖ TRỢ CẢ MOBILE & PC)
+-- NHẢY LIÊN TỤC TRÊN KHÔNG (BYPASS ROBLOX ANTI-FLY)
 -- ====================================================================
 local InfJumpEnabled = false
 
-UserInputService.JumpRequest:Connect(function()
-    if InfJumpEnabled then
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not InfJumpEnabled then return end
+    
+    -- Kiểm tra nếu bấm phím Space (PC) hoặc bấm nút nhảy / màn hình (Mobile có thể bắt qua JumpRequest)
+    if input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch then
         local char, root, hum = CharacterManager.Get()
-        if root then
-            -- Khi bấm nút nhảy, lập tức đẩy nhân vật vút lên trời
-            root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 65, root.AssemblyLinearVelocity.Z)
+        if hum and root then
+            -- Ép Humanoid nhảy bất chấp đang ở trên không
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            -- Đẩy vận tốc bay lên để không bị rớt
+            root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 60, root.AssemblyLinearVelocity.Z)
         end
     end
 end)
-
 -- --- HỆ THỐNG ANTI-LAVA ---
 local LavaManager = {
     Enabled = false,
