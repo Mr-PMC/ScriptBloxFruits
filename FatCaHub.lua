@@ -1,7 +1,7 @@
 -- ====================================================================
 -- 1. DỊCH VỤ HỆ THỐNG ROBLOX (ROBLOX SERVICES)
 -- ====================================================================
-local Workspace = game:GetService("Workspace")
+local Workspace = game:GetService("Workspace")h\
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
