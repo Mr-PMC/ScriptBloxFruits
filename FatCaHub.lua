@@ -96,10 +96,11 @@ local Window = Fluent:CreateWindow({
 
 local TabDefinitions = {
     {"Info", "Info", "info"},
+    {"Shop", "Shop", "package"},
     {"Farm", "Farm", "sword"},
     {"Event", "Event", "calendar"},
     {"StackFarming", "Stack Farming", "layers"},
-    {"ItemShop", "Item & Shop", "package"},
+    {"QuestItem", "Quest & Item", "layers"},
     {"ServerHopFarm", "Hop Server & Farm", "server"},
     {"ESPStats", "ESP & Stats", "eye"},
     {"FruitRaid", "Fruits & Raid", "apple"},
