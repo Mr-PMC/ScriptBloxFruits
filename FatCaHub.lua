@@ -190,8 +190,8 @@ local function BuildUI()
         Default = false
     })
 
-    Tabs.Setting:AddSection("Config File")
-    Tabs.Setting:AddButton({
+    Tabs.SettingUI:AddSection("Config File")
+    Tabs.SettingUI:AddButton({
         Title = "Reset Config",
         Description = "Xóa tệp cấu hình đã lưu",
         Callback = function()
@@ -210,20 +210,20 @@ local function BuildUI()
         end
     })
 
-    Tabs.Setting:AddSection("Automation & Protection")
-    Tabs.Setting:AddToggle("AutoBuso", {
+    Tabs.SettingUI:AddSection("Automation & Protection")
+    Tabs.SettingUI:AddToggle("AutoBuso", {
         Title = "Auto Turn On Buso",
         Description = "Tự động bật Haki Vũ Trang",
         Default = true
     })
 
-    Tabs.Setting:AddToggle("AutoKen", {
+    Tabs.SettingUI:AddToggle("AutoKen", {
         Title = "Auto Turn On Ken",
         Description = "Tự động bật Haki Quan Sát",
         Default = true
     })
 
-    Tabs.Setting:AddToggle("AntiAFK", {
+    Tabs.SettingUI:AddToggle("AntiAFK", {
         Title = "Anti AFK",
         Description = "Chống văng game khi treo máy",
         Default = true
