@@ -19,19 +19,15 @@ local UserInputService = game:GetService("UserInputService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Lighting = game:GetService("Lighting")
-
 local ParentGui = (gethui and gethui()) or CoreGui
 
 -- ====================================================================
 -- 2. KIỂM TRA MAP & SEA CHECK
 -- ====================================================================
 local MAP_SEAS = {
-    [2753915549] = 1,      -- Sea 1
-    [85211729168715] = 1,  -- Sea 1 Sub-place
-    [79091703265657] = 2,  -- Sea 2
-    [100117331123089] = 3   -- Sea 3
+    [2753915549] = 1, [85211729168715] = 1,
+    [79091703265657] = 2, [100117331123089] = 3
 }
-
 local currentSea = MAP_SEAS[game.PlaceId]
 if not currentSea then
     Players.LocalPlayer:Kick("PlaceId không hợp lệ!")
@@ -63,13 +59,10 @@ end
 local Remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
 local CommF = Remotes and Remotes:WaitForChild("CommF_", 10)
 local CommE = Remotes and Remotes:WaitForChild("CommE", 10)
-
 local EnemiesFolder = Workspace:WaitForChild("Enemies", 10)
 local NPCsFolder = Workspace:WaitForChild("NPCs", 10)
-
 local ModulesFolder = ReplicatedStorage:WaitForChild("Modules", 10)
 local NetFolder = ModulesFolder and ModulesFolder:WaitForChild("Net", 10)
-
 local RegisterAttack = NetFolder and NetFolder:WaitForChild("RE/RegisterAttack", 10)
 local RegisterHit = NetFolder and NetFolder:WaitForChild("RE/RegisterHit", 10)
 
@@ -81,9 +74,7 @@ end
 -- 5. KHỞI TẠO FRAMEWORK FLUENT UI & TABS
 -- ====================================================================
 local function SafeLoad(url, name)
-    local ok, src = pcall(function()
-        return game:HttpGet(url)
-    end)
+    local ok, src = pcall(function() return game:HttpGet(url) end)
     if not ok or type(src) ~= "string" or #src == 0 then
         warn("[Fat Cat Hub] Không tải được " .. name)
         return nil
@@ -121,33 +112,26 @@ local Window = Fluent:CreateWindow({
 })
 
 local TabDefinitions = {
-    {"Info", "Info", "user"},
-    {"Shop", "Shop", "shopping-cart"},
+    {"Info", "Info", "user"}, 
+    {"Shop", "Shop", "shopping-cart"}, 
     {"Farm", "Farm", "sword"},
-    {"Event", "Event", "calendar"},
-    {"StackFarming", "Stack Farming", "layers"},
+    {"Event", "Event", "calendar"}, 
+    {"StackFarming", "Stack Farming", "layers"}, 
     {"QuestItem", "Quest & Item", "scroll"},
-    {"ServerHopFarm", "Hop Server & Farm", "server"},
-    {"ESPStats", "ESP & Stats", "eye"},
+    {"ServerHopFarm", "Hop Server & Farm", "server"}, 
+    {"ESPStats", "ESP & Stats", "eye"}, 
     {"FruitRaid", "Fruits & Raid", "apple"},
-    {"TeleportPvP", "Teleport & PvP", "map-pin"},
-    {"UpgradeRace", "Upgrade Race", "git-fork"},
+    {"TeleportPvP", "Teleport & PvP", "map-pin"}, 
+    {"UpgradeRace", "Upgrade Race", "git-fork"}, 
     {"DracoPrehistoric", "Draco & Prehistoric", "bone"},
-    {"SeaEvent", "Sea Events", "waves"},
-    {"SettingUI", "Settings & UI", "settings"},
-    {"DiscordWebhook", "Discord Webhook", "bell"}
+    {"SeaEvent", "Sea Events", "waves"}, 
+    {"SettingUI", "Settings & UI", "settings"}, {"DiscordWebhook", "Discord Webhook", "bell"}
 }
 
 local Tabs = {}
 for _, tabData in ipairs(TabDefinitions) do
-    local okTab, tab = pcall(function()
-        return Window:AddTab({ Title = tabData[2], Icon = tabData[3] })
-    end)
-    if okTab and tab then
-        Tabs[tabData[1]] = tab
-    else
-        warn("[Fat Cat Hub] Lỗi tạo tab:", tabData[1])
-    end
+    local okTab, tab = pcall(function() return Window:AddTab({ Title = tabData[2], Icon = tabData[3] }) end)
+    if okTab and tab then Tabs[tabData[1]] = tab else warn("[Fat Cat Hub] Lỗi tạo tab:", tabData[1]) end
 end
 
 local DEFAULT_CONFIG = "BloxFruit_" .. LocalPlayer.Name
@@ -170,11 +154,9 @@ task.spawn(function()
     while task.wait(1) do
         pcall(function()
             if Fluent.Options and Fluent.Options.AutoBuso and Fluent.Options.AutoBuso.Value then
-                local char, root, hum = CharacterManager.Get()
-                if char and hum and hum.Health > 0 then
-                    if not char:FindFirstChild("HasBuso") and CommF then
-                        CommF:InvokeServer("Buso")
-                    end
+                local char, _, hum = CharacterManager.Get()
+                if char and hum and hum.Health > 0 and not char:FindFirstChild("HasBuso") and CommF then
+                    CommF:InvokeServer("Buso")
                 end
             end
         end)
@@ -185,123 +167,14 @@ task.spawn(function()
     while task.wait(1) do
         pcall(function()
             if Fluent.Options and Fluent.Options.AutoKen and Fluent.Options.AutoKen.Value then
-                local char, root, hum = CharacterManager.Get()
-                if char and hum and hum.Health > 0 then
-                    local isKenActive = LocalPlayer:GetAttribute("KenActive")
-                    if not isKenActive and CommE then
-                        CommE:FireServer("Ken", true)
-                    end
+                local char, _, hum = CharacterManager.Get()
+                if char and hum and hum.Health > 0 and not LocalPlayer:GetAttribute("KenActive") and CommE then
+                    CommE:FireServer("Ken", true)
                 end
             end
         end)
     end
 end)
-
-RunService.Stepped:Connect(function()
-    pcall(function()
-        if Fluent.Options and Fluent.Options.Noclip and Fluent.Options.Noclip.Value then
-            local char = LocalPlayer.Character
-            if char then
-                for _, part in ipairs(char:GetDescendants()) do
-                    if part:IsA("BasePart") then
-                        part.CanCollide = false
-                    end
-                end
-            end
-        end
-    end)
-end)
-
--- ====================================================================
--- HỆ THỐNG ANTI-LAVA CHUẨN XÁC & AN TOÀN (TÍCH HỢP SẴN)
--- ====================================================================
-local LavaManager = {
-    Enabled = false,
-    SavedParts = {},
-    Connection = nil
-}
-
-local EXCLUDE_WORDS = {"rock", "stone", "wall", "ground", "side", "terrain", "boss", "fix", "cliff"}
-
-local function IsExcluded(name, parentName)
-    local combined = name .. " " .. parentName
-    for _, word in ipairs(EXCLUDE_WORDS) do
-        if combined:find(word) then
-            return true
-        end
-    end
-    return false
-end
-
-local function ProcessLava(v)
-    if not LavaManager.Enabled or not v or not v:IsA("BasePart") then return false end
-    
-    local name = string.lower(v.Name)
-    local parent = v.Parent
-    local parentName = parent and string.lower(parent.Name) or ""
-    
-    if (name:find("lava") or name:find("magma") or parentName:find("lava") or parentName:find("magma")) then
-        if not IsExcluded(name, parentName) then
-            if not LavaManager.SavedParts[v] then
-                LavaManager.SavedParts[v] = {v.Transparency, v.CanTouch, v.CanQuery}
-            end
-            
-            pcall(function()
-                v.CanTouch = false
-                v.CanQuery = false
-                v.Transparency = 0.5
-                
-                for _, child in ipairs(v:GetChildren()) do
-                    if child:IsA("TouchTransmitter") then
-                        child:Destroy()
-                    end
-                end
-            end)
-            return true
-        end
-    end
-    return false
-end
-
-function LavaManager.SetEnabled(state)
-    LavaManager.Enabled = state
-    
-    if state then
-        task.spawn(function()
-            for _, v in pairs(Workspace:GetDescendants()) do
-                if not LavaManager.Enabled then break end
-                ProcessLava(v)
-            end
-        end)
-        
-        if not LavaManager.Connection then
-            LavaManager.Connection = Workspace.DescendantAdded:Connect(function(v)
-                if LavaManager.Enabled then
-                    task.spawn(function()
-                        task.wait(0.1)
-                        ProcessLava(v)
-                    end)
-                end
-            end)
-        end
-    else
-        if LavaManager.Connection then
-            LavaManager.Connection:Disconnect()
-            LavaManager.Connection = nil
-        end
-        
-        for part, data in pairs(LavaManager.SavedParts) do
-            if part and part.Parent then
-                pcall(function()
-                    part.Transparency = data[1]
-                    part.CanTouch = data[2]
-                    part.CanQuery = data[3]
-                end)
-            end
-        end
-        table.clear(LavaManager.SavedParts)
-    end
-end
 
 -- ====================================================================
 -- 7. GIAO DIỆN HIỆN TRÊN MÀN HÌNH VÀ CÁC HÀM LÀM VIỆC PHỤ
@@ -309,24 +182,10 @@ end
 local function BuildUI()
     if Tabs.TeleportPvP then
         Tabs.TeleportPvP:AddSection("PvP Mechanics")
-        Tabs.TeleportPvP:AddToggle("Noclip", {
-            Title = "No Clip",
-            Description = "Đi xuyên tường/vật cản",
-            Default = false
-        })
     end
 
     if Tabs.SettingUI then
         Tabs.SettingUI:AddSection("World & Protection")
-        local removeLava = Tabs.SettingUI:AddToggle("RemoveLava", {
-            Title = "Remove Lava",
-            Description = "Vô hiệu hóa toàn bộ dung nham gây sát thương",
-            Default = false
-        })
-        removeLava:OnChanged(function(v)
-            LavaManager.SetEnabled(v)
-        end)
-
         Tabs.SettingUI:AddSection("Config File")
         Tabs.SettingUI:AddButton({
             Title = "Reset Config",
@@ -335,43 +194,21 @@ local function BuildUI()
                 autoSaveActive = false
                 pcall(function()
                     local filePath = "FatCatHub/settings/" .. DEFAULT_CONFIG .. ".json"
-                    if isfile and isfile(filePath) then
-                        delfile(filePath)
-                    end
+                    if isfile and isfile(filePath) then delfile(filePath) end
                 end)
-                Fluent:Notify({
-                    Title = "Fat Cat Hub",
-                    Content = "Config deleted!",
-                    Duration = 5
-                })
+                Fluent:Notify({ Title = "Fat Cat Hub", Content = "Config deleted!", Duration = 5 })
             end
         })
 
         Tabs.SettingUI:AddSection("Automation & Protection")
-        Tabs.SettingUI:AddToggle("AutoBuso", {
-            Title = "Auto Turn On Buso",
-            Description = "Tự động bật Haki Vũ Trang",
-            Default = true
-        })
-
-        Tabs.SettingUI:AddToggle("AutoKen", {
-            Title = "Auto Turn On Ken",
-            Description = "Tự động bật Haki Quan Sát",
-            Default = true
-        })
-
-        Tabs.SettingUI:AddToggle("AntiAFK", {
-            Title = "Anti AFK",
-            Description = "Chống văng game khi treo máy",
-            Default = true
-        })
+        Tabs.SettingUI:AddToggle("AutoBuso", { Title = "Auto Turn On Buso", Description = "Tự động bật Haki Vũ Trang", Default = true })
+        Tabs.SettingUI:AddToggle("AutoKen", { Title = "Auto Turn On Ken", Description = "Tự động bật Haki Quan Sát", Default = true })
+        Tabs.SettingUI:AddToggle("AntiAFK", { Title = "Anti AFK", Description = "Chống văng game khi treo máy", Default = true })
     end
 end
 
 local function SetupConfigManager()
-    if not SaveManager or not InterfaceManager or not Tabs.SettingUI then
-        return
-    end
+    if not SaveManager or not InterfaceManager or not Tabs.SettingUI then return end
 
     pcall(function()
         SaveManager:SetLibrary(Fluent)
@@ -382,26 +219,17 @@ local function SetupConfigManager()
         SaveManager:SetIgnoreIndexes({})
     end)
 
-    local ok, err = pcall(function()
-        InterfaceManager:BuildInterfaceSection(Tabs.SettingUI)
-    end)
-    if not ok then
-        warn("[Fat Cat Hub] InterfaceManager lỗi:", err)
-    end
+    local ok, err = pcall(function() InterfaceManager:BuildInterfaceSection(Tabs.SettingUI) end)
+    if not ok then warn("[Fat Cat Hub] InterfaceManager lỗi:", err) end
 
-    pcall(function()
-        SaveManager:Load(DEFAULT_CONFIG)
-    end)
+    pcall(function() SaveManager:Load(DEFAULT_CONFIG) end)
 
     local saveThread = nil
     local function RequestAutoSave()
         if not autoSaveActive then return end
         if saveThread then task.cancel(saveThread) end
-
         saveThread = task.delay(0.5, function()
-            pcall(function()
-                SaveManager:Save(DEFAULT_CONFIG)
-            end)
+            pcall(function() SaveManager:Save(DEFAULT_CONFIG) end)
         end)
     end
 
@@ -421,12 +249,5 @@ end
 BuildUI()
 SetupConfigManager()
 
-pcall(function()
-    Window:SelectTab(1)
-end)
-
-Fluent:Notify({
-    Title = "Fat Cat Hub",
-    Content = "Fat Cat Hub v2.5 - Tải Hoàn Tất!",
-    Duration = 5
-})
+pcall(function() Window:SelectTab(1) end)
+Fluent:Notify({ Title = "Fat Cat Hub", Content = "Fat Cat Hub v2.5 - Tải Hoàn Tất!", Duration = 5 })
