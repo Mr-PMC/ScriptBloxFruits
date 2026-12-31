@@ -99,7 +99,7 @@ local TabDefinitions = {
     {"Farm", "Farm", "sword"},
     {"StackFarming", "Stack Farming", "layers"},
     {"ItemShop", "Item & Shop", "package"},
-    {"ServerHopFarm", "Server Hop", "server"},
+    {"ServerHopFarm", "Hop Server & Farm", "server"},
     {"ESPStats", "ESP & Stats", "eye"},
     {"FruitRaid", "Fruits & Raid", "apple"},
     {"TeleportPvP", "Teleport & PvP", "map-pin"},
