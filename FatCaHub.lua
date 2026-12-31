@@ -212,7 +212,10 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
--- --- TWEEN BÁM ĐUỔI THỜI GIAN THỰC (MƯỢT MÀ, ĐỘ CAO AN TOÀN) ---
+-- --- TOGGLE BAY THEO NGƯỜI CHƠI (REAL-TIME TWEEN, ĐỘ CAO AN TOÀN 30 STUDS) ---
+local AutoFollowPlayerEnabled = false
+local selectedTargetPlayer = nil
+
 local ActiveTweenConnection = nil
 local NoclipConnection = nil
 
@@ -227,41 +230,46 @@ local function StopTweenToPlayer()
     end
 end
 
-local function TweenToPlayerSmooth(targetPlayer)
+local function StartTweenToPlayer(targetPlayerName)
     StopTweenToPlayer()
     
-    local char, root, hum = CharacterManager.Get()
-    if not char or not root then return end
-    
-    -- Tắt va chạm để bay xuyên tường/đảo mượt mà
+    -- Bật noclip liên tục khi bay
     NoclipConnection = RunService.Stepped:Connect(function()
         pcall(function()
-            for _, part in ipairs(char:GetDescendants()) do
-                if part:IsA("BasePart") then part.CanCollide = false end
+            local char = LocalPlayer.Character
+            if char then
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = false end
+                end
             end
         end)
     end)
     
-    -- Sử dụng lerp tốc độ cao để lướt mượt không bị giật, nâng cao độ an toàn (Y + 20 tránh sát biển)
     ActiveTweenConnection = RunService.RenderStepped:Connect(function(dt)
         pcall(function()
-            if not targetPlayer or not targetPlayer.Character or not targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            if not AutoFollowPlayerEnabled then
                 StopTweenToPlayer()
                 return
             end
             
-            local targetRoot = targetPlayer.Character.HumanoidRootPart
-            -- Nâng cao hơn đầu mục tiêu 20 stud để bay thoáng, tránh sát mặt nước biển/lava
-            local targetCF = targetRoot.CFrame + Vector3.new(0, 20, 0)
+            local targetP = Players:FindFirstChild(targetPlayerName)
+            if not targetP or not targetP.Character or not targetP.Character:FindFirstChild("HumanoidRootPart") then
+                return
+            end
+            
+            local char, root, hum = CharacterManager.Get()
+            if not char or not root then return end
+            
+            local targetRoot = targetP.Character.HumanoidRootPart
+            -- Bay cao hơn đầu mục tiêu 30 studs, tuyệt đối không bị dìm sát mặt biển
+            local targetCF = targetRoot.CFrame + Vector3.new(0, 30, 0)
             
             local distance = (root.Position - targetCF.Position).Magnitude
             if distance > 5 then
-                local speed = 300 -- Tốc độ bay
+                local speed = 350 -- Tốc độ bay mượt mà
                 local alpha = math.clamp(dt * (speed / distance), 0, 1)
                 root.CFrame = root.CFrame:Lerp(targetCF, alpha)
-                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0) -- Triệt tiêu lực rơi
-            else
-                StopTweenToPlayer() -- Tới nơi thì dừng
+                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0) -- Khóa trọng lực khi đang bay
             end
         end)
     end)
@@ -379,7 +387,7 @@ local function BuildUI()
             Default = false
         })
         
-        Tabs.TeleportPvP:AddSection("Player Teleport")
+        Tabs.TeleportPvP:AddSection("Player Teleport & Follow")
         
         local function GetPlayerList()
             local list = {}
@@ -399,9 +407,12 @@ local function BuildUI()
             Text = "Chọn..."
         })
         
-        local selectedTargetPlayer = nil
         playerDropdown:OnChanged(function(value)
             selectedTargetPlayer = value
+            -- Nếu đang bật toggle bay mà đổi người, tự động chuyển mục tiêu sang người mới
+            if AutoFollowPlayerEnabled and selectedTargetPlayer then
+                StartTweenToPlayer(selectedTargetPlayer)
+            end
         end)
         
         Tabs.TeleportPvP:AddButton({
@@ -413,20 +424,24 @@ local function BuildUI()
             end
         })
         
-        Tabs.TeleportPvP:AddButton({
-            Title = "Bay đến người chơi",
-            Description = "Tự động bay bám theo vị trí người chơi mượt mà",
-            Callback = function()
-                if not selectedTargetPlayer then return end
-                local targetP = Players:FindFirstChild(selectedTargetPlayer)
-                if targetP then
-                    TweenToPlayerSmooth(targetP)
-                    Fluent:Notify({ Title = "Teleport", Content = "Đang bay đến " .. selectedTargetPlayer, Duration = 3 })
+        Tabs.TeleportPvP:AddToggle("AutoFollowToggle", {
+            Title = "Bay đến / Bám theo người chơi",
+            Description = "Bật để tự động bay bám theo, tắt để dừng ngay lập tức",
+            Default = false
+        }):OnChanged(function(v)
+            AutoFollowPlayerEnabled = v
+            if v then
+                if selectedTargetPlayer then
+                    StartTweenToPlayer(selectedTargetPlayer)
+                    Fluent:Notify({ Title = "Auto Follow", Content = "Đang bay theo " .. selectedTargetPlayer, Duration = 3 })
                 else
-                    Fluent:Notify({ Title = "Lỗi", Content = "Không tìm thấy người chơi này!", Duration = 3 })
+                    Fluent:Notify({ Title = "Lỗi", Content = "Vui lòng chọn người chơi trước!", Duration = 3 })
                 end
+            else
+                StopTweenToPlayer()
+                Fluent:Notify({ Title = "Auto Follow", Content = "Đã dừng bay theo người chơi!", Duration = 2 })
             end
-        })
+        end)
         
         Tabs.TeleportPvP:AddSection("Movement Extra")
         Tabs.TeleportPvP:AddToggle("InfiniteJump", {
