@@ -154,7 +154,7 @@ local DEFAULT_CONFIG = "BloxFruit_" .. LocalPlayer.Name
 local autoSaveActive = true
 
 -- ====================================================================
--- 6. CHỖ CODE CÁC HÀM CHẠY LÀM VIỆC CHÍNH (ĐÃ TỐI ƯU AN TOÀN)
+-- 6. CHỖ CODE CÁC HÀM CHẠY LÀM VIỆC CHÍNH
 -- ====================================================================
 LocalPlayer.Idled:Connect(function()
     if Fluent.Options and Fluent.Options.AntiAFK and Fluent.Options.AntiAFK.Value then
@@ -197,7 +197,6 @@ task.spawn(function()
     end
 end)
 
--- Chỉ chạy Noclip khi thực sự được bật trên UI
 RunService.Stepped:Connect(function()
     pcall(function()
         if Fluent.Options and Fluent.Options.Noclip and Fluent.Options.Noclip.Value then
@@ -213,9 +212,44 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
--- ====================================================================
--- HỆ THỐNG ANTI-LAVA CHUẨN XÁC & AN TOÀN
--- ====================================================================
+-- --- TWEEN ĐẾN NGƯỜI CHƠI ---
+local function TweenToPosition(targetCFrame)
+    local char, root, hum = CharacterManager.Get()
+    if not char or not root then return end
+    
+    local distance = (root.Position - targetCFrame.Position).Magnitude
+    local speed = 350
+    local timeToTravel = distance / speed
+    
+    local tweenInfo = TweenInfo.new(timeToTravel, Enum.EasingStyle.Linear)
+    local tween = TweenService:Create(root, tweenInfo, {CFrame = targetCFrame})
+    
+    local connection
+    connection = RunService.Stepped:Connect(function()
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end)
+    
+    tween:Play()
+    tween.Completed:Wait()
+    if connection then connection:Disconnect() end
+end
+
+-- --- NHẢY LIÊN TỤC TRÊN KHÔNG ---
+local InfJumpEnabled = false
+UserInputService.JumpRequest:Connect(function()
+    if InfJumpEnabled then
+        local char, root, hum = CharacterManager.Get()
+        if hum then
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- --- HỆ THỐNG ANTI-LAVA ---
 local LavaManager = {
     Enabled = false,
     SavedParts = {},
@@ -315,6 +349,66 @@ local function BuildUI()
             Description = "Đi xuyên tường/vật cản",
             Default = false
         })
+        
+        Tabs.TeleportPvP:AddSection("Player Teleport")
+        
+        local playerNames = {}
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then
+                table.insert(playerNames, p.Name)
+            end
+        end
+        
+        Players.PlayerAdded:Connect(function(p)
+            table.insert(playerNames, p.Name)
+        end)
+        Players.PlayerRemoving:Connect(function(p)
+            for i, name in ipairs(playerNames) do
+                if name == p.Name then
+                    table.remove(playerNames, i)
+                    break
+                end
+            end
+        end)
+        
+        local selectedTargetPlayer = nil
+        
+        local playerDropdown = Tabs.TeleportPvP:AddDropdown("SelectPlayerTarget", {
+            Title = "Chọn người chơi",
+            Values = playerNames,
+            Default = 1,
+            Multi = false,
+            Text = "Chọn..."
+        })
+        
+        playerDropdown:OnChanged(function(value)
+            selectedTargetPlayer = value
+        end)
+        
+        Tabs.TeleportPvP:AddButton({
+            Title = "Bay đến người chơi",
+            Description = "Tween mượt mà đến vị trí người chơi đã chọn",
+            Callback = function()
+                if not selectedTargetPlayer then return end
+                local targetP = Players:FindFirstChild(selectedTargetPlayer)
+                if targetP and targetP.Character and targetP.Character:FindFirstChild("HumanoidRootPart") then
+                    local targetCF = targetP.Character.HumanoidRootPart.CFrame
+                    TweenToPosition(targetCF + Vector3.new(0, 5, 0))
+                    Fluent:Notify({ Title = "Teleport", Content = "Đã bay đến " .. selectedTargetPlayer, Duration = 3 })
+                else
+                    Fluent:Notify({ Title = "Lỗi", Content = "Không tìm thấy người chơi này!", Duration = 3 })
+                end
+            end
+        })
+        
+        Tabs.TeleportPvP:AddSection("Movement Extra")
+        Tabs.TeleportPvP:AddToggle("InfiniteJump", {
+            Title = "Nhảy liên tục trên không",
+            Description = "Nhảy liên tục không bị rớt xuống đất",
+            Default = false
+        }):OnChanged(function(v)
+            InfJumpEnabled = v
+        end)
     end
 
     if Tabs.SettingUI then
