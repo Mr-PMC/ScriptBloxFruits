@@ -238,17 +238,43 @@ local function TweenToPosition(targetCFrame)
     if connection then connection:Disconnect() end
 end
 
--- --- NHẢY LIÊN TỤC TRÊN KHÔNG (BẢN FIX MẠNH MẼ) ---
+-- --- THEO DÕI VÀ BAY THEO NGƯỜI CHƠI (AUTO FOLLOW) ---
+local AutoFollowEnabled = false
+local selectedTargetPlayer = nil
+
+task.spawn(function()
+    while task.wait() do
+        pcall(function()
+            if AutoFollowEnabled and selectedTargetPlayer then
+                local targetP = Players:FindFirstChild(selectedTargetPlayer)
+                if targetP and targetP.Character and targetP.Character:FindFirstChild("HumanoidRootPart") then
+                    local char, root, hum = CharacterManager.Get()
+                    if char and root then
+                        -- Tắt va chạm để bay xuyên tường
+                        for _, part in ipairs(char:GetDescendants()) do
+                            if part:IsA("BasePart") then part.CanCollide = false end
+                        end
+                        -- Bám sát theo mục tiêu (cách đầu 5 stud)
+                        local targetCF = targetP.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0)
+                        root.CFrame = targetCF
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+-- --- NHẢY LIÊN TỤC TRÊN KHÔNG (INFINITE JUMP) ---
 local InfJumpEnabled = false
 UserInputService.JumpRequest:Connect(function()
     if InfJumpEnabled then
         local char, root, hum = CharacterManager.Get()
         if root then
-            -- Ép vận tốc trục Y bay lên ngay lập tức khi bấm nhảy
             root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 50, root.AssemblyLinearVelocity.Z)
         end
     end
 end)
+
 -- --- HỆ THỐNG ANTI-LAVA ---
 local LavaManager = {
     Enabled = false,
@@ -350,32 +376,21 @@ local function BuildUI()
             Default = false
         })
         
-        Tabs.TeleportPvP:AddSection("Player Teleport")
+        Tabs.TeleportPvP:AddSection("Player Teleport & Follow")
         
-        local playerNames = {}
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LocalPlayer then
-                table.insert(playerNames, p.Name)
-            end
-        end
-        
-        Players.PlayerAdded:Connect(function(p)
-            table.insert(playerNames, p.Name)
-        end)
-        Players.PlayerRemoving:Connect(function(p)
-            for i, name in ipairs(playerNames) do
-                if name == p.Name then
-                    table.remove(playerNames, i)
-                    break
+        local function GetPlayerList()
+            local list = {}
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer then
+                    table.insert(list, p.Name)
                 end
             end
-        end)
-        
-        local selectedTargetPlayer = nil
+            return list
+        end
         
         local playerDropdown = Tabs.TeleportPvP:AddDropdown("SelectPlayerTarget", {
             Title = "Chọn người chơi",
-            Values = playerNames,
+            Values = GetPlayerList(),
             Default = 1,
             Multi = false,
             Text = "Chọn..."
@@ -384,6 +399,15 @@ local function BuildUI()
         playerDropdown:OnChanged(function(value)
             selectedTargetPlayer = value
         end)
+        
+        Tabs.TeleportPvP:AddButton({
+            Title = "Làm mới danh sách người chơi",
+            Description = "Quét lại danh sách player trong server",
+            Callback = function()
+                playerDropdown:SetValues(GetPlayerList())
+                Fluent:Notify({ Title = "Refresh", Content = "Đã cập nhật danh sách người chơi!", Duration = 3 })
+            end
+        })
         
         Tabs.TeleportPvP:AddButton({
             Title = "Bay đến người chơi",
@@ -400,6 +424,14 @@ local function BuildUI()
                 end
             end
         })
+        
+        Tabs.TeleportPvP:AddToggle("AutoFollowToggle", {
+            Title = "Theo dõi & Bay theo người chơi",
+            Description = "Tự động bay bám theo sát gót người chơi đã chọn",
+            Default = false
+        }):OnChanged(function(v)
+            AutoFollowEnabled = v
+        end)
         
         Tabs.TeleportPvP:AddSection("Movement Extra")
         Tabs.TeleportPvP:AddToggle("InfiniteJump", {
