@@ -275,22 +275,19 @@ local function StartTweenToPlayer(targetPlayerName)
     end)
 end
 
--- --- NHẢY LIÊN TỤC TRÊN KHÔNG (INFINITE JUMP) ---
+-- ====================================================================
+-- NHẢY LIÊN TỤC TRÊN KHÔNG (BẢN FIX HỖ TRỢ CẢ MOBILE & PC)
+-- ====================================================================
 local InfJumpEnabled = false
 
-RunService.RenderStepped:Connect(function()
-    pcall(function()
-        if InfJumpEnabled then
-            -- Kiểm tra xem người chơi có đang giữ phím Space không
-            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
-                local char, root, hum = CharacterManager.Get()
-                if root then
-                    -- Ép vận tốc trục Y bay lên liên tục khi đang giữ/bấm Space
-                    root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 60, root.AssemblyLinearVelocity.Z)
-                end
-            end
+UserInputService.JumpRequest:Connect(function()
+    if InfJumpEnabled then
+        local char, root, hum = CharacterManager.Get()
+        if root then
+            -- Khi bấm nút nhảy, lập tức đẩy nhân vật vút lên trời
+            root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 65, root.AssemblyLinearVelocity.Z)
         end
-    end)
+    end
 end)
 
 -- --- HỆ THỐNG ANTI-LAVA ---
