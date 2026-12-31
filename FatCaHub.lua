@@ -108,7 +108,7 @@ local TabDefinitions = {
     {"UpgradeRace", "Upgrade Race", "git-fork"},
     {"Draco/Prehistoric", "Upgrade Race", "git-fork"},
     {"SeaEvent", "Sea Events", "waves"},
-    {"Setting/UI", "Settings & UI", "settings"},
+    {"Settings/UI", "Settings & UI", "settings"},
     {"DiscordWebhook", "Discord Webhook", "message-circle"}
 }
 
@@ -190,8 +190,8 @@ local function BuildUI()
         Default = false
     })
 
-    Tabs.Setting/UI:AddSection("Config File")
-    Tabs.Setting/UI:AddButton({
+    Tabs.Settings/UI:AddSection("Config File")
+    Tabs.Settings/UI:AddButton({
         Title = "Reset Config",
         Description = "Xóa tệp cấu hình đã lưu",
         Callback = function()
@@ -210,20 +210,20 @@ local function BuildUI()
         end
     })
 
-    Tabs.Setting/UI:AddSection("Automation & Protection")
-    Tabs.Setting/UI:AddToggle("AutoBuso", {
+    Tabs.Settings/UI:AddSection("Automation & Protection")
+    Tabs.Settings/UI:AddToggle("AutoBuso", {
         Title = "Auto Turn On Buso",
         Description = "Tự động bật Haki Vũ Trang",
         Default = true
     })
 
-    Tabs.Setting/UI:AddToggle("AutoKen", {
+    Tabs.Settings/UI:AddToggle("AutoKen", {
         Title = "Auto Turn On Ken",
         Description = "Tự động bật Haki Quan Sát",
         Default = true
     })
 
-    Tabs.Setting/UI:AddToggle("AntiAFK", {
+    Tabs.Settings/UI:AddToggle("AntiAFK", {
         Title = "Anti AFK",
         Description = "Chống văng game khi treo máy",
         Default = true
@@ -239,7 +239,7 @@ local function SetupConfigManager()
     SaveManager:SetIgnoreIndexes({})
 
     local ok, err = pcall(function()
-        InterfaceManager:BuildInterfaceSection(Tabs.Setting/UI)
+        InterfaceManager:BuildInterfaceSection(Tabs.Settings/UI)
     end)
     if not ok then
         warn("[Fat Cat Hub] InterfaceManager lỗi:", err)
