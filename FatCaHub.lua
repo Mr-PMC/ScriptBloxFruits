@@ -222,17 +222,18 @@ RunService.Stepped:Connect(function()
 end)
 
 -- ====================================================================
--- HỆ THỐNG ANTI-LAVA CHUẨN XÁC & AN TOÀN (HỖ TRỢ LAVA SINH NGẪU NHIÊN)
+-- HỆ THỐNG DESTROY LAVA (CHUẨN ĐÃ TEST - ĐẨY SÂU & KHÔI PHỤC 100%)
 -- ====================================================================
-local LavaManager = {
+local DestroyLava = {
     Enabled = false,
-    SavedParts = setmetatable({}, { __mode = "k" }),
+    SavedParts = {},
+    GhostFolder = nil,
     Connection = nil
 }
 
 local EXCLUDE_WORDS = {"rock", "stone", "wall", "ground", "side", "terrain", "boss", "fix", "cliff"}
 
-local function IsExcluded(fullName)
+local function IsExcludedLava(fullName)
     for _, word in ipairs(EXCLUDE_WORDS) do
         if fullName:find(word) then
             return true
@@ -241,35 +242,85 @@ local function IsExcluded(fullName)
     return false
 end
 
-local function ProcessLava(v)
-    if not LavaManager.Enabled or not v or not v:IsA("BasePart") then return false end
+local function CreateLavaGhost(v, originalCFrame, originalTransparency)
+    if originalTransparency >= 0.9 then return nil end
+
+    if not DestroyLava.GhostFolder or not DestroyLava.GhostFolder.Parent then
+        local folder = Instance.new("Folder")
+        folder.Name = "__FatCatLavaGhosts"
+        folder.Parent = Workspace
+        DestroyLava.GhostFolder = folder
+    end
+
+    local oldArch = v.Archivable
+    v.Archivable = true
+    local ghost = v:Clone()
+    v.Archivable = oldArch
+    if not ghost then return nil end
+
+    for _, child in ipairs(ghost:GetDescendants()) do
+        if child:IsA("TouchTransmitter") or child:IsA("LuaSourceContainer") or child:IsA("JointInstance") or child:IsA("WeldConstraint") then
+            child:Destroy()
+        end
+    end
+
+    ghost.Name = "LavaGhost"
+    ghost.Anchored = true
+    ghost.CanCollide = v.CanCollide
+    ghost.CanTouch = false
+    ghost.CanQuery = false
+    ghost.Transparency = math.max(originalTransparency, 0.5)
+    ghost.CFrame = originalCFrame
+    ghost.Parent = DestroyLava.GhostFolder
+    return ghost
+end
+
+function DestroyLava.ProcessPart(v)
+    if not DestroyLava.Enabled or not v or not v:IsA("BasePart") then return false end
+    if DestroyLava.SavedParts[v] then return false end
+    if DestroyLava.GhostFolder and v:IsDescendantOf(DestroyLava.GhostFolder) then return false end
 
     local name = string.lower(v.Name)
     local parent = v.Parent
     local parentName = parent and string.lower(parent.Name) or ""
     local fullName = string.lower(v:GetFullName())
 
-    local isLavaKeyword = name:find("lava") or name:find("magma") or parentName:find("lava") or parentName:find("magma") or fullName:find("lavaparts")
-    local isCrackedLava = (v.Material == Enum.Material.CrackedLava)
-    local isEventLava = (fullName:find("volcano") or fullName:find("prehistoric"))
-        and v.Material == Enum.Material.Neon
-        and v:FindFirstChildOfClass("TouchTransmitter") ~= nil
+    local hasTouch = v:FindFirstChildOfClass("TouchTransmitter") ~= nil
+    local isDirectLava = name:find("lava") or parentName:find("lavaparts") or (v.Material == Enum.Material.CrackedLava)
+    local isEventOrNamedLava = hasTouch and (
+        name:find("magma")
+        or parentName:find("lava")
+        or parentName:find("magma")
+        or fullName:find("volcano")
+        or fullName:find("prehistoric")
+    )
 
-    if isLavaKeyword or isCrackedLava or isEventLava then
-        if not IsExcluded(fullName) then
-            if not LavaManager.SavedParts[v] then
-                LavaManager.SavedParts[v] = {v.Transparency, v.CanTouch, v.CanQuery}
-            end
+    if isDirectLava or isEventOrNamedLava then
+        if not IsExcludedLava(fullName) then
+            local data = {
+                CFrame = v.CFrame,
+                Size = v.Size,
+                Transparency = v.Transparency,
+                CanTouch = v.CanTouch,
+                CanQuery = v.CanQuery,
+                Anchored = v.Anchored
+            }
+            DestroyLava.SavedParts[v] = data
 
             pcall(function()
-                v.CanTouch = false
-                v.CanQuery = false
-                v.Transparency = 0.5
+                if v.Anchored then
+                    CreateLavaGhost(v, data.CFrame, data.Transparency)
+                    v.CanQuery = false
+                    v.Transparency = 1
+                    v.Size = Vector3.new(0.05, 0.05, 0.05)
 
-                for _, child in ipairs(v:GetChildren()) do
-                    if child:IsA("TouchTransmitter") then
-                        child:Destroy()
-                    end
+                    local safeMinY = Workspace.FallenPartsDestroyHeight + 50
+                    local offsetY = math.min(0, math.max(-400, safeMinY - data.CFrame.Position.Y))
+                    v.CFrame = data.CFrame + Vector3.new(0, offsetY, 0)
+                else
+                    v.CanTouch = false
+                    v.CanQuery = false
+                    v.Transparency = 0.5
                 end
             end)
             return true
@@ -278,47 +329,58 @@ local function ProcessLava(v)
     return false
 end
 
-function LavaManager.SetEnabled(state)
-    LavaManager.Enabled = state
+function DestroyLava.SetEnabled(state)
+    DestroyLava.Enabled = state
 
     if state then
         task.spawn(function()
             for _, v in ipairs(Workspace:GetDescendants()) do
-                if not LavaManager.Enabled then break end
-                ProcessLava(v)
+                if not DestroyLava.Enabled then break end
+                DestroyLava.ProcessPart(v)
             end
         end)
 
-        if not LavaManager.Connection then
-            LavaManager.Connection = Workspace.DescendantAdded:Connect(function(v)
-                if not LavaManager.Enabled then return end
+        if not DestroyLava.Connection then
+            DestroyLava.Connection = Workspace.DescendantAdded:Connect(function(v)
+                if not DestroyLava.Enabled then return end
+                if DestroyLava.GhostFolder and v:IsDescendantOf(DestroyLava.GhostFolder) then return end
+
                 if v:IsA("BasePart") then
                     task.delay(0.1, function()
-                        ProcessLava(v)
+                        DestroyLava.ProcessPart(v)
                     end)
                 elseif v:IsA("TouchTransmitter") and v.Parent then
                     task.delay(0.05, function()
-                        ProcessLava(v.Parent)
+                        DestroyLava.ProcessPart(v.Parent)
                     end)
                 end
             end)
         end
     else
-        if LavaManager.Connection then
-            LavaManager.Connection:Disconnect()
-            LavaManager.Connection = nil
+        if DestroyLava.Connection then
+            DestroyLava.Connection:Disconnect()
+            DestroyLava.Connection = nil
         end
 
-        for part, data in pairs(LavaManager.SavedParts) do
+        if DestroyLava.GhostFolder then
+            DestroyLava.GhostFolder:Destroy()
+            DestroyLava.GhostFolder = nil
+        end
+
+        for part, data in pairs(DestroyLava.SavedParts) do
             if part and part.Parent then
                 pcall(function()
-                    part.Transparency = data[1]
-                    part.CanTouch = data[2]
-                    part.CanQuery = data[3]
+                    part.Size = data.Size
+                    part.CFrame = data.CFrame
+                    part.Transparency = data.Transparency
+                    part.CanQuery = data.CanQuery
+                    if not data.Anchored then
+                        part.CanTouch = data.CanTouch
+                    end
                 end)
             end
         end
-        table.clear(LavaManager.SavedParts)
+        table.clear(DestroyLava.SavedParts)
     end
 end
 
@@ -343,12 +405,12 @@ local function BuildUI()
 
     if Tabs.SettingUI then
         Tabs.SettingUI:AddSection("World & Protection")
-        Tabs.SettingUI:AddToggle("RemoveLava", {
-            Title = "Remove Lava",
+        Tabs.SettingUI:AddToggle("DestroyLava", {
+            Title = "Destroy Lava",
             Description = "Vô hiệu hóa toàn bộ dung nham gây sát thương",
             Default = false,
             Callback = function(v)
-                LavaManager.SetEnabled(v)
+                DestroyLava.SetEnabled(v)
             end
         })
 
@@ -418,8 +480,8 @@ local function SetupConfigManager()
         SaveManager:Load(DEFAULT_CONFIG)
     end)
 
-    if Fluent.Options and Fluent.Options.RemoveLava and Fluent.Options.RemoveLava.Value then
-        LavaManager.SetEnabled(true)
+    if Fluent.Options and Fluent.Options.DestroyLava and Fluent.Options.DestroyLava.Value and not DestroyLava.Enabled then
+        DestroyLava.SetEnabled(true)
     end
 
     local saveThread = nil
