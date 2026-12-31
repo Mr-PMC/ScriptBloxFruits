@@ -104,9 +104,9 @@ local TabDefinitions = {
     {"ESPStats", "ESP & Stats", "eye"},
     {"FruitRaid", "Fruits & Raid", "apple"},
     {"TeleportPvP", "Teleport & PvP", "map-pin"},
-    {"Race", "Race V4", "shield"},
+    {"UpgradeRace", "Upgrade Race", "shield"},
     {"SeaEvent", "Sea Events", "waves"},
-    {"Setting", "Settings", "settings"},
+    {"SettingUI", "Settings & UI ", "settings"},
     {"DiscordWebhook", "Discord Webhook", "message-circle"}
 }
 
