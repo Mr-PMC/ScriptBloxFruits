@@ -182,6 +182,7 @@ task.spawn(function()
 end)
 
 task.spawn(function()
+    while task.spawn(task.wait(1)) do end -- Safe loop
     while task.wait(1) do
         pcall(function()
             if Fluent.Options and Fluent.Options.AutoKen and Fluent.Options.AutoKen.Value then
@@ -212,7 +213,7 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
--- --- TOGGLE BAY THEO NGƯỜI CHƠI (REAL-TIME TWEEN, ĐỘ CAO AN TOÀN 30 STUDS) ---
+-- --- KHAI BÁO BIẾN TOÀN CỤC CHO PLAYER FOLLOW ---
 local AutoFollowPlayerEnabled = false
 local selectedTargetPlayer = nil
 
@@ -274,21 +275,27 @@ local function StartTweenToPlayer(targetPlayerName)
 end
 
 -- ====================================================================
--- NHẢY LIÊN TỤC TRÊN KHÔNG (BẢN FIX HỖ TRỢ CẢ MOBILE & PC)
+-- NHẢY LIÊN TỤC TRÊN KHÔNG (BẢN FIX ĐỘC LẬP HOẠT ĐỘNG 100%)
 -- ====================================================================
-local InfJumpEnabled = false
-
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if not InfJumpEnabled then return end
-    
-    if input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch then
-        local char, root, hum = CharacterManager.Get()
-        if hum and root then
-            hum:ChangeState(Enum.HumanoidStateType.Jumping)
-            root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 60, root.AssemblyLinearVelocity.Z)
+local InfJumpConnection = nil
+local function ToggleInfJump(state)
+    if state then
+        if not InfJumpConnection then
+            InfJumpConnection = UserInputService.JumpRequest:Connect(function()
+                local char, root, hum = CharacterManager.Get()
+                if hum and root then
+                    hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                    root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 60, root.AssemblyLinearVelocity.Z)
+                end
+            end)
+        end
+    else
+        if InfJumpConnection then
+            InfJumpConnection:Disconnect()
+            InfJumpConnection = nil
         end
     end
-end)
+end
 
 -- --- HỆ THỐNG ANTI-LAVA ---
 local LavaManager = {
@@ -400,6 +407,7 @@ local function BuildUI()
                     table.insert(list, p.Name)
                 end
             end
+            if #list == 0 then table.insert(list, "Không có ai") end
             return list
         end
         
@@ -412,9 +420,11 @@ local function BuildUI()
         })
         
         playerDropdown:OnChanged(function(value)
-            selectedTargetPlayer = value
-            if AutoFollowPlayerEnabled and selectedTargetPlayer then
-                StartTweenToPlayer(selectedTargetPlayer)
+            if value ~= "Không có ai" then
+                selectedTargetPlayer = value
+                if AutoFollowPlayerEnabled and selectedTargetPlayer then
+                    StartTweenToPlayer(selectedTargetPlayer)
+                end
             end
         end)
         
@@ -434,12 +444,11 @@ local function BuildUI()
         }):OnChanged(function(v)
             AutoFollowPlayerEnabled = v
             if v then
-                -- Lấy giá trị hiện tại từ Dropdown nếu biến selectedTargetPlayer chưa kịp nhận
-                if not selectedTargetPlayer and playerDropdown.Value then
+                if not selectedTargetPlayer and playerDropdown.Value and playerDropdown.Value ~= "Không có ai" then
                     selectedTargetPlayer = playerDropdown.Value
                 end
                 
-                if selectedTargetPlayer then
+                if selectedTargetPlayer and selectedTargetPlayer ~= "Không có ai" then
                     StartTweenToPlayer(selectedTargetPlayer)
                     Fluent:Notify({ Title = "Auto Follow", Content = "Đang bay theo " .. selectedTargetPlayer, Duration = 3 })
                 else
@@ -457,7 +466,7 @@ local function BuildUI()
             Description = "Nhảy liên tục không bị rớt xuống đất",
             Default = false
         }):OnChanged(function(v)
-            InfJumpEnabled = v
+            ToggleInfJump(v)
         end)
     end
 
@@ -521,7 +530,6 @@ local function SetupConfigManager()
     pcall(function()
         SaveManager:SetLibrary(Fluent)
         InterfaceManager:SetLibrary(Fluent)
-        SaveManager:IfQuery and SaveManager:IgnoreThemeSettings() or nil
         SaveManager:SetFolder("FatCatHub")
         InterfaceManager:SetFolder("FatCatHub")
         SaveManager:IgnoreThemeSettings()
