@@ -121,7 +121,7 @@ local Window = Fluent:CreateWindow({
 })
 
 local TabDefinitions = {
-    {"Info", "Info", "info"},
+    {"Info", "Info", "user"},
     {"Shop", "Shop", "shopping-cart"},
     {"Farm", "Farm", "sword"},
     {"Event", "Event", "calendar"},
