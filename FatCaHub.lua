@@ -86,7 +86,7 @@ local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.
 
 local Window = Fluent:CreateWindow({
     Title = "Fat Cat Hub",
-    SubTitle = "v2.5 Full Edition",
+    SubTitle = "v2.5 Full Edition | Sea " .. tostring(currentSea),
     TabWidth = 160,
     Size = UDim2.fromOffset(580, 320),
     Acrylic = true,
@@ -107,7 +107,7 @@ local TabDefinitions = {
     {"TeleportPvP", "Teleport & PvP", "map-pin"},
     {"UpgradeRace", "Upgrade Race", "shield"},
     {"SeaEvent", "Sea Events", "waves"},
-    {"SettingUI", "Settings & UI ", "settings"},
+    {"SettingUI", "Settings & UI", "settings"},
     {"DiscordWebhook", "Discord Webhook", "message-circle"}
 }
 
@@ -178,7 +178,6 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
-
 -- ====================================================================
 -- 7. GIAO DIỆN HIỆN TRÊN MÀN HÌNH VÀ CÁC HÀM LÀM VIỆC PHỤ
 -- ====================================================================
@@ -237,7 +236,13 @@ local function SetupConfigManager()
     InterfaceManager:SetFolder("FatCatHub")
     SaveManager:IgnoreThemeSettings()
     SaveManager:SetIgnoreIndexes({})
-    InterfaceManager:BuildInterfaceSection(Tabs.SettingUI)
+
+    local ok, err = pcall(function()
+        InterfaceManager:BuildInterfaceSection(Tabs.SettingUI)
+    end)
+    if not ok then
+        warn("[Fat Cat Hub] InterfaceManager lỗi:", err)
+    end
 
     pcall(function()
         SaveManager:Load(DEFAULT_CONFIG)
@@ -256,11 +261,13 @@ local function SetupConfigManager()
     end
 
     task.defer(function()
-        for _, option in pairs(Fluent.Options) do
-            if type(option) == "table" and typeof(option.OnChanged) == "function" then
-                option:OnChanged(function()
-                    RequestAutoSave()
-                end)
+        for _, option in pairs(Fluent.Options or {}) do
+            if type(option) == "table" and option.OnChanged then
+                if type(option.OnChanged) == "function" then
+                    option:OnChanged(RequestAutoSave)
+                elseif type(option.OnChanged) == "table" and type(option.OnChanged.Connect) == "function" then
+                    option.OnChanged:Connect(RequestAutoSave)
+                end
             end
         end
     end)
