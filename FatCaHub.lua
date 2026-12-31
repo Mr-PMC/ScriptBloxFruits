@@ -212,6 +212,170 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
+-- LavaManager: gọn, bảo vệ Character/Enemies/NPCs, bắt cả Map + Prehistoric + event mới
+local LavaManager = {
+    Enabled = false,
+    HardDestroy = false,
+    Saved = {},
+    Conns = {},
+    Queue = {},
+    Flushing = false
+}
+
+local function IsProtected(obj)
+    local char = LocalPlayer.Character
+    return (char and (obj == char or obj:IsDescendantOf(char)))
+        or (EnemiesFolder and (obj == EnemiesFolder or obj:IsDescendantOf(EnemiesFolder)))
+        or (NPCsFolder and (obj == NPCsFolder or obj:IsDescendantOf(NPCsFolder)))
+end
+
+local function IsLavaPart(part)
+    if not part or not part:IsA("BasePart") or IsProtected(part) then return false end
+    local name = part.Name:lower()
+    local parent = part.Parent and part.Parent.Name:lower() or ""
+
+    if parent == "lavaparts" or name:find("lava", 1, true) or name:find("magma", 1, true) then
+        return true
+    end
+    if part.Material == Enum.Material.CrackedLava then
+        return true
+    end
+    if part:FindFirstChildOfClass("TouchTransmitter") and parent:find("lava", 1, true) then
+        return true
+    end
+    return false
+end
+
+local function CleanPart(part)
+    if not LavaManager.Enabled or not IsLavaPart(part) then return end
+
+    if LavaManager.HardDestroy then
+        pcall(function() part:Destroy() end)
+        return
+    end
+
+    if not LavaManager.Saved[part] then
+        LavaManager.Saved[part] = { part.Transparency, part.CanCollide, part.CanTouch, part.CanQuery }
+    end
+
+    pcall(function()
+        part.Transparency = 1
+        part.CanTouch = false
+        part.CanQuery = false
+        if not part.CanCollide or part.Name:lower():find("lava", 1, true) then
+            part.CanCollide = false
+        end
+        local touch = part:FindFirstChildOfClass("TouchTransmitter")
+        if touch then touch:Destroy() end
+    end)
+end
+
+local function CleanPrehistoric()
+    local map = Workspace:FindFirstChild("Map")
+    local island = map and map:FindFirstChild("PrehistoricIsland")
+    if not island then return end
+
+    local core = island:FindFirstChild("Core")
+    local interior = core and core:FindFirstChild("InteriorLava")
+    if interior then
+        if LavaManager.HardDestroy then
+            pcall(function() interior:Destroy() end)
+        else
+            for _, d in ipairs(interior:GetDescendants()) do
+                if d:IsA("BasePart") then CleanPart(d) end
+            end
+        end
+    end
+
+    for _, d in ipairs(island:GetDescendants()) do
+        if d:IsA("BasePart") and d.Name:lower():find("lava", 1, true) then
+            CleanPart(d)
+        end
+    end
+end
+
+local function FlushQueue()
+    if LavaManager.Flushing then return end
+    LavaManager.Flushing = true
+
+    task.spawn(function()
+        while LavaManager.Enabled and #LavaManager.Queue > 0 do
+            local batch = LavaManager.Queue
+            LavaManager.Queue = {}
+
+            for i = 1, #batch do
+                local obj = batch[i]
+                if obj and obj.Parent and not IsProtected(obj) then
+                    if obj:IsA("BasePart") then
+                        CleanPart(obj)
+                    elseif obj:IsA("Model") or obj:IsA("Folder") then
+                        local n = obj.Name:lower()
+                        if n == "interiorlava" or n:find("lava", 1, true) then
+                            if LavaManager.HardDestroy then
+                                pcall(function() obj:Destroy() end)
+                            else
+                                for _, d in ipairs(obj:GetDescendants()) do
+                                    if d:IsA("BasePart") then CleanPart(d) end
+                                end
+                            end
+                        else
+                            for _, d in ipairs(obj:GetDescendants()) do
+                                if d:IsA("BasePart") and IsLavaPart(d) then CleanPart(d) end
+                            end
+                        end
+                    end
+                end
+                if i % 100 == 0 then task.wait() end
+            end
+            task.wait(0.1)
+        end
+        LavaManager.Flushing = false
+    end)
+end
+
+local function ScanAll()
+    local map = Workspace:FindFirstChild("Map")
+    local root = map or Workspace
+    for _, d in ipairs(root:GetDescendants()) do
+        if IsLavaPart(d) then CleanPart(d) end
+    end
+    CleanPrehistoric()
+end
+
+local function ClearConns()
+    for _, c in ipairs(LavaManager.Conns) do pcall(function() c:Disconnect() end) end
+    table.clear(LavaManager.Conns)
+end
+
+function LavaManager.SetEnabled(state)
+    LavaManager.Enabled = state
+    ClearConns()
+    table.clear(LavaManager.Queue)
+
+    if state then
+        task.spawn(ScanAll)
+        table.insert(LavaManager.Conns, Workspace.DescendantAdded:Connect(function(obj)
+            if not LavaManager.Enabled or IsProtected(obj) then return end
+            if obj:IsA("BasePart") or obj:IsA("Model") or obj:IsA("Folder") then
+                table.insert(LavaManager.Queue, obj)
+                FlushQueue()
+            end
+        end))
+        table.insert(LavaManager.Conns, LocalPlayer.CharacterAdded:Connect(function()
+            if LavaManager.Enabled then task.delay(0.5, ScanAll) end
+        end))
+    else
+        for part, s in pairs(LavaManager.Saved) do
+            if part and part.Parent then
+                pcall(function()
+                    part.Transparency, part.CanCollide, part.CanTouch, part.CanQuery = s[1], s[2], s[3], s[4]
+                end)
+            end
+        end
+        table.clear(LavaManager.Saved)
+    end
+end
+
 -- ====================================================================
 -- 7. GIAO DIỆN HIỆN TRÊN MÀN HÌNH VÀ CÁC HÀM LÀM VIỆC PHỤ
 -- ====================================================================
@@ -226,6 +390,24 @@ local function BuildUI()
     end
 
     if Tabs.SettingUI then
+        Tabs.SettingUI:AddSection("World & Protection")
+        local removeLava = Tabs.SettingUI:AddToggle("RemoveLava", {
+            Title = "Remove Lava",
+            Description = "Xóa/tắt dung nham Map, Prehistoric & sự kiện mới",
+            Default = false
+        })
+        removeLava:OnChanged(function(v) LavaManager.SetEnabled(v) end)
+
+        local hardDestroy = Tabs.SettingUI:AddToggle("DestroyLavaHard", {
+            Title = "Destroy Lava (No Restore)",
+            Description = "Xóa hẳn model/part dung nham (nhẹ hơn, không khôi phục)",
+            Default = false
+        })
+        hardDestroy:OnChanged(function(v)
+            LavaManager.HardDestroy = v
+            if LavaManager.Enabled then task.spawn(ScanAll) end
+        end)
+
         Tabs.SettingUI:AddSection("Config File")
         Tabs.SettingUI:AddButton({
             Title = "Reset Config",
