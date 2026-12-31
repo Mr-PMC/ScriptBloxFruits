@@ -212,16 +212,16 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
--- --- TÍNH NĂNG 1: AUTO FOLLOW / TWEEN ĐẾN NGƯỜI CHƠI (CHUẨN HUB LỚN) ---
+-- --- TÍNH NĂNG 1: AUTO FOLLOW / TWEEN ĐẾN NGƯỜI CHƠI (CHUẨN REDZ/HOHO HUB) ---
 local AutoFollowPlayerEnabled = false
 local selectedTargetPlayer = nil
-local CurrentTween = nil
+local FollowConnection = nil
 local NoclipConnection = nil
 
 local function StopTweenToPlayer()
-    if CurrentTween then
-        pcall(function() CurrentTween:Cancel() end)
-        CurrentTween = nil
+    if FollowConnection then
+        FollowConnection:Disconnect()
+        FollowConnection = nil
     end
     if NoclipConnection then
         NoclipConnection:Disconnect()
@@ -244,43 +244,41 @@ local function StartTweenToPlayer(targetPlayerName)
         end)
     end)
     
-    task.spawn(function()
-        while AutoFollowPlayerEnabled do
-            pcall(function()
-                local targetP = Players:FindFirstChild(targetPlayerName)
-                if targetP and targetP.Character and targetP.Character:FindFirstChild("HumanoidRootPart") then
-                    local char, root, hum = CharacterManager.Get()
-                    if char and root then
-                        local targetRoot = targetP.Character.HumanoidRootPart
-                        local targetCF = targetRoot.CFrame + Vector3.new(0, 30, 0) -- Độ cao 30 studs an toàn
-                        
-                        local distance = (root.Position - targetCF.Position).Magnitude
-                        local speed = 350
-                        local timeTravel = distance / speed
-                        
-                        StopTweenToPlayer()
-                        
-                        -- Chạy lại noclip
-                        NoclipConnection = RunService.Stepped:Connect(function()
-                            pcall(function()
-                                for _, part in ipairs(char:GetDescendants()) do
-                                    if part:IsA("BasePart") then part.CanCollide = false end
-                                end
-                            end)
-                        end)
-                        
-                        local tweenInfo = TweenInfo.new(timeTravel, Enum.EasingStyle.Linear)
-                        CurrentTween = TweenService:Create(root, tweenInfo, {CFrame = targetCF})
-                        CurrentTween:Play()
-                        task.wait(timeTravel)
-                    end
-                end
-            end)
-            task.wait(0.1)
-        end
-        StopTweenToPlayer()
+    -- Dùng RenderStepped bám đuổi theo thời gian thực (Mượt mà, không bị kẹt thread, không bay lung tung)
+    FollowConnection = RunService.RenderStepped:Connect(function(dt)
+        pcall(function()
+            if not AutoFollowPlayerEnabled then
+                StopTweenToPlayer()
+                return
+            end
+            
+            local targetP = Players:FindFirstChild(targetPlayerName)
+            if not targetP or not targetP.Character or not targetP.Character:FindFirstChild("HumanoidRootPart") then
+                return
+            end
+            
+            local char, root, hum = CharacterManager.Get()
+            if not char or not root then return end
+            
+            local targetRoot = targetP.Character.HumanoidRootPart
+            local targetCF = targetRoot.CFrame + Vector3.new(0, 30, 0) -- Độ cao 30 studs an toàn
+            
+            local distance = (root.Position - targetCF.Position).Magnitude
+            if distance > 5 then
+                local speed = 350
+                local alpha = math.clamp(dt * (speed / distance), 0, 1)
+                root.CFrame = root.CFrame:Lerp(targetCF, alpha)
+                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+            end
+        end)
     end)
 end
+
+-- Tự động ngắt khi người chơi chết/reset
+LocalPlayer.CharacterAdded:Connect(function()
+    StopTweenToPlayer()
+    AutoFollowPlayerEnabled = false
+end)
 
 -- --- TÍNH NĂNG 2: NHẢY VÔ HẠN (CHUẨN HUB LỚN) ---
 local InfJumpEnabled = false
