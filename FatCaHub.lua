@@ -238,17 +238,17 @@ local function TweenToPosition(targetCFrame)
     if connection then connection:Disconnect() end
 end
 
--- --- NHẢY LIÊN TỤC TRÊN KHÔNG ---
+-- --- NHẢY LIÊN TỤC TRÊN KHÔNG (BẢN FIX MẠNH MẼ) ---
 local InfJumpEnabled = false
 UserInputService.JumpRequest:Connect(function()
     if InfJumpEnabled then
         local char, root, hum = CharacterManager.Get()
-        if hum then
-            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        if root then
+            -- Ép vận tốc trục Y bay lên ngay lập tức khi bấm nhảy
+            root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 50, root.AssemblyLinearVelocity.Z)
         end
     end
 end)
-
 -- --- HỆ THỐNG ANTI-LAVA ---
 local LavaManager = {
     Enabled = false,
