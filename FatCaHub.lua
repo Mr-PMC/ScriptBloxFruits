@@ -212,33 +212,28 @@ RunService.Stepped:Connect(function()
     end)
 end)
 
--- --- TWEEN BÁM ĐUỔI THEO THỜI GIAN THỰC (CHUẨN SCRIPT HUB LỚN) ---
-local ActiveTween = nil
-local TweenConnection = nil
+-- --- TWEEN BÁM ĐUỔI THỜI GIAN THỰC (MƯỢT MÀ, ĐỘ CAO AN TOÀN) ---
+local ActiveTweenConnection = nil
 local NoclipConnection = nil
 
-local function StopTween()
-    if TweenConnection then
-        TweenConnection:Disconnect()
-        TweenConnection = nil
+local function StopTweenToPlayer()
+    if ActiveTweenConnection then
+        ActiveTweenConnection:Disconnect()
+        ActiveTweenConnection = nil
     end
     if NoclipConnection then
         NoclipConnection:Disconnect()
         NoclipConnection = nil
     end
-    if ActiveTween then
-        pcall(function() ActiveTween:Cancel() end)
-        ActiveTween = nil
-    end
 end
 
-local function TweenToPlayer(targetPlayer)
-    StopTween()
+local function TweenToPlayerSmooth(targetPlayer)
+    StopTweenToPlayer()
     
     local char, root, hum = CharacterManager.Get()
     if not char or not root then return end
     
-    -- Noclip liên tục khi đang bay
+    -- Tắt va chạm để bay xuyên tường/đảo mượt mà
     NoclipConnection = RunService.Stepped:Connect(function()
         pcall(function()
             for _, part in ipairs(char:GetDescendants()) do
@@ -247,33 +242,26 @@ local function TweenToPlayer(targetPlayer)
         end)
     end)
     
-    -- Cập nhật đường bay liên tục theo vị trí mới của mục tiêu
-    TweenConnection = RunService.RenderStepped:Connect(function()
+    -- Sử dụng lerp tốc độ cao để lướt mượt không bị giật, nâng cao độ an toàn (Y + 20 tránh sát biển)
+    ActiveTweenConnection = RunService.RenderStepped:Connect(function(dt)
         pcall(function()
             if not targetPlayer or not targetPlayer.Character or not targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
-                StopTween()
+                StopTweenToPlayer()
                 return
             end
             
             local targetRoot = targetPlayer.Character.HumanoidRootPart
-            local distance = (root.Position - targetRoot.Position).Magnitude
+            -- Nâng cao hơn đầu mục tiêu 20 stud để bay thoáng, tránh sát mặt nước biển/lava
+            local targetCF = targetRoot.CFrame + Vector3.new(0, 20, 0)
             
-            if distance > 10 then
-                if not ActiveTween then
-                    local speed = 350
-                    local timeDuration = distance / speed
-                    local tweenInfo = TweenInfo.new(timeDuration, Enum.EasingStyle.Linear)
-                    local tween = TweenService:Create(root, tweenInfo, {CFrame = targetRoot.CFrame + Vector3.new(0, 5, 0)})
-                    
-                    ActiveTween = tween
-                    tween:Play()
-                    
-                    tween.Completed:Connect(function()
-                        ActiveTween = nil
-                    end)
-                end
+            local distance = (root.Position - targetCF.Position).Magnitude
+            if distance > 5 then
+                local speed = 300 -- Tốc độ bay
+                local alpha = math.clamp(dt * (speed / distance), 0, 1)
+                root.CFrame = root.CFrame:Lerp(targetCF, alpha)
+                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0) -- Triệt tiêu lực rơi
             else
-                StopTween()
+                StopTweenToPlayer() -- Tới nơi thì dừng
             end
         end)
     end)
@@ -391,7 +379,7 @@ local function BuildUI()
             Default = false
         })
         
-        Tabs.TeleportPvP:AddSection("Player Teleport & Follow")
+        Tabs.TeleportPvP:AddSection("Player Teleport")
         
         local function GetPlayerList()
             local list = {}
@@ -427,25 +415,16 @@ local function BuildUI()
         
         Tabs.TeleportPvP:AddButton({
             Title = "Bay đến người chơi",
-            Description = "Tween bám đuổi theo thời gian thực",
+            Description = "Tự động bay bám theo vị trí người chơi mượt mà",
             Callback = function()
                 if not selectedTargetPlayer then return end
                 local targetP = Players:FindFirstChild(selectedTargetPlayer)
                 if targetP then
-                    TweenToPlayer(targetP)
+                    TweenToPlayerSmooth(targetP)
                     Fluent:Notify({ Title = "Teleport", Content = "Đang bay đến " .. selectedTargetPlayer, Duration = 3 })
                 else
                     Fluent:Notify({ Title = "Lỗi", Content = "Không tìm thấy người chơi này!", Duration = 3 })
                 end
-            end
-        })
-        
-        Tabs.TeleportPvP:AddButton({
-            Title = "Dừng bay / Hủy bám đuổi",
-            Description = "Dừng ngay lập tức quá trình tween",
-            Callback = function()
-                StopTween()
-                Fluent:Notify({ Title = "Teleport", Content = "Đã dừng bay!", Duration = 2 })
             end
         })
         
@@ -541,7 +520,7 @@ local function SetupConfigManager()
         if not autoSaveActive then return end
         if saveThread then task.cancel(saveThread) end
 
-        saveThread = task.delay(0.5, function`()
+        saveThread = task.delay(0.5, function()
             pcall(function()
                 SaveManager:Save(DEFAULT_CONFIG)
             end)
