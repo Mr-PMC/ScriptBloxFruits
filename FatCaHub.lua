@@ -134,7 +134,7 @@ local TabDefinitions = {
     {"UpgradeRace", "Upgrade Race", "git-fork"},
     {"DracoPrehistoric", "Draco & Prehistoric", "bone"},
     {"SeaEvent", "Sea Events", "waves"},
-    {"SettingUI", "Settings & UI", "settings"},
+    {"SettingsUI", "Settings & UI", "settings"},
     {"DiscordWebhook", "Discord Webhook", "bell"}
 }
 
@@ -403,9 +403,9 @@ local function BuildUI()
         })
     end
 
-    if Tabs.SettingUI then
-        Tabs.SettingUI:AddSection("World & Protection")
-        Tabs.SettingUI:AddToggle("DestroyLava", {
+    if Tabs.SettingsUI then
+        Tabs.SettingsUI:AddSection("World & Protection")
+        Tabs.SettingsUI:AddToggle("DestroyLava", {
             Title = "Destroy Lava",
             Description = "Vô hiệu hóa toàn bộ dung nham gây sát thương",
             Default = false,
@@ -414,8 +414,8 @@ local function BuildUI()
             end
         })
 
-        Tabs.SettingUI:AddSection("Config File")
-        Tabs.SettingUI:AddButton({
+        Tabs.SettingsUI:AddSection("Config File")
+        Tabs.SettingsUI:AddButton({
             Title = "Reset Config",
             Description = "Xóa tệp cấu hình đã lưu",
             Callback = function()
@@ -434,20 +434,20 @@ local function BuildUI()
             end
         })
 
-        Tabs.SettingUI:AddSection("Automation & Protection")
-        Tabs.SettingUI:AddToggle("AutoBuso", {
+        Tabs.SettingsUI:AddSection("Automation & Protection")
+        Tabs.SettingsUI:AddToggle("AutoBuso", {
             Title = "Auto Turn On Buso",
             Description = "Tự động bật Haki Vũ Trang",
             Default = true
         })
 
-        Tabs.SettingUI:AddToggle("AutoKen", {
+        Tabs.SettingsUI:AddToggle("AutoKen", {
             Title = "Auto Turn On Ken",
             Description = "Tự động bật Haki Quan Sát",
             Default = true
         })
 
-        Tabs.SettingUI:AddToggle("AntiAFK", {
+        Tabs.SettingsUI:AddToggle("AntiAFK", {
             Title = "Anti AFK",
             Description = "Chống văng game khi treo máy",
             Default = true
@@ -456,7 +456,7 @@ local function BuildUI()
 end
 
 local function SetupConfigManager()
-    if not SaveManager or not InterfaceManager or not Tabs.SettingUI then
+    if not SaveManager or not InterfaceManager or not Tabs.SettingsUI then
         return
     end
 
@@ -470,7 +470,7 @@ local function SetupConfigManager()
     end)
 
     local ok, err = pcall(function()
-        InterfaceManager:BuildInterfaceSection(Tabs.SettingUI)
+        InterfaceManager:BuildInterfaceSection(Tabs.SettingsUI)
     end)
     if not ok then
         warn("[Fat Cat Hub] InterfaceManager lỗi:", err)
