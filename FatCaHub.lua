@@ -110,9 +110,15 @@ if not Fluent or type(Fluent.CreateWindow) ~= "function" then
     return
 end
 
+local GameName = "Unknown Game"
+
+pcall(function()
+    GameName = MarketplaceService:GetProductInfo(game.PlaceId).Name
+end)
+
 local Window = Fluent:CreateWindow({
     Title = "Fat Cat Hub",
-    SubTitle = "v2.5 Full Edition | Sea " .. tostring(currentSea),
+    SubTitle = GameName,
     TabWidth = 160,
     Size = UDim2.fromOffset(580, 320),
     Acrylic = false,
