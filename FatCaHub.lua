@@ -385,6 +385,95 @@ function DestroyLava.SetEnabled(state)
 end
 
 -- ====================================================================
+-- HỆ THỐNG WALK ON WATER (SÀN RIÊNG BÁM CHÂN - KHÔNG BỊ GAME RESET)
+-- ====================================================================
+local WalkOnWater = {
+    Enabled = false,
+    FloorPart = nil,
+    StepConn = nil
+}
+
+local function GetSeaSurfaceY()
+    local map = Workspace:FindFirstChild("Map")
+    local plane = map and map:FindFirstChild("WaterBase-Plane")
+    if plane and plane:IsA("BasePart") then
+        local planeTopY = plane.Position.Y + (plane.Size.Y * 0.5)
+        return planeTopY + 18.5
+    end
+    return -1.5
+end
+
+local function CreateWaterFloorPart()
+    if WalkOnWater.FloorPart and WalkOnWater.FloorPart.Parent then
+        return WalkOnWater.FloorPart
+    end
+
+    local part = Instance.new("Part")
+    part.Name = "__FatCatWaterFloor"
+    part.Size = Vector3.new(28, 10, 28)
+    part.Anchored = true
+    part.CanCollide = true
+    part.CanTouch = false
+    part.CanQuery = false
+    part.Transparency = 1
+    part.Parent = Workspace
+    WalkOnWater.FloorPart = part
+    return part
+end
+
+function WalkOnWater.SetEnabled(state)
+    WalkOnWater.Enabled = state
+
+    if state then
+        local floor = CreateWaterFloorPart()
+        local seaY = GetSeaSurfaceY()
+
+        local _, root, hum = CharacterManager.Get()
+        if root and hum and not hum.Sit then
+            if root.Position.Y < seaY + 2 and root.Position.Y > seaY - 15 then
+                floor.CFrame = CFrame.new(root.Position.X, seaY - 5, root.Position.Z)
+                root.CFrame = root.CFrame + Vector3.new(0, (seaY + 3.5) - root.Position.Y, 0)
+                hum:ChangeState(Enum.HumanoidStateType.Running)
+            end
+        end
+
+        if not WalkOnWater.StepConn then
+            WalkOnWater.StepConn = RunService.Stepped:Connect(function()
+                if not WalkOnWater.Enabled then return end
+
+                local _, r, h = CharacterManager.Get()
+                if not r or not h then
+                    if WalkOnWater.FloorPart then
+                        WalkOnWater.FloorPart.CanCollide = false
+                    end
+                    return
+                end
+
+                local f = CreateWaterFloorPart()
+                local currentSeaY = GetSeaSurfaceY()
+
+                if h.Sit or r.Position.Y < (currentSeaY - 15) then
+                    f.CanCollide = false
+                else
+                    f.CanCollide = true
+                    f.CFrame = CFrame.new(r.Position.X, currentSeaY - 5, r.Position.Z)
+                end
+            end)
+        end
+    else
+        if WalkOnWater.StepConn then
+            WalkOnWater.StepConn:Disconnect()
+            WalkOnWater.StepConn = nil
+        end
+
+        if WalkOnWater.FloorPart then
+            WalkOnWater.FloorPart:Destroy()
+            WalkOnWater.FloorPart = nil
+        end
+    end
+end
+
+-- ====================================================================
 -- 7. GIAO DIỆN HIỆN TRÊN MÀN HÌNH VÀ CÁC HÀM LÀM VIỆC PHỤ
 -- ====================================================================
 local ConfigSection = nil
@@ -392,7 +481,6 @@ local SettingsSection = nil
 local SettingsUISection = nil
 
 local function BuildUI()
-
     if Tabs.SettingsUI then
         ConfigSection = Tabs.SettingsUI:AddSection("Config")
         Tabs.SettingsUI:AddButton({
@@ -421,6 +509,15 @@ local function BuildUI()
             Default = false,
             Callback = function(v)
                 DestroyLava.SetEnabled(v)
+            end
+        })
+
+        Tabs.SettingsUI:AddToggle("WalkOnWater", {
+            Title = "Walk On Water",
+            Description = "Đi trên mặt nước biển không mất máu",
+            Default = false,
+            Callback = function(v)
+                WalkOnWater.SetEnabled(v)
             end
         })
 
@@ -486,6 +583,10 @@ local function SetupConfigManager()
 
     if Fluent.Options and Fluent.Options.DestroyLava and Fluent.Options.DestroyLava.Value and not DestroyLava.Enabled then
         DestroyLava.SetEnabled(true)
+    end
+
+    if Fluent.Options and Fluent.Options.WalkOnWater and Fluent.Options.WalkOnWater.Value and not WalkOnWater.Enabled then
+        WalkOnWater.SetEnabled(true)
     end
 
     local saveThread = nil
