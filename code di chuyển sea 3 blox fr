@@ -1,0 +1,370 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local ParentGui = (gethui and gethui()) or CoreGui
+
+-- ====================================================================
+-- MODULE SMART TRAVEL (TỐI GIẢN - NÂNG Y TRÁNH BIỂN - 150 ĐẾN 360)
+-- ====================================================================
+local SmartTravel = {
+    IsFlying = false,
+    SessionId = 0,
+    Speed = 190,
+    MinSpeed = 150,
+    MaxSpeed = 360,
+    SnapDistance = 30,
+    SafeSeaY = 45, -- Độ cao tối thiểu khi bay qua biển
+
+    MoveConn = nil,
+    NoclipConn = nil,
+    FloatForce = nil,
+    SavedCollide = {},
+    OrigLandedState = true,
+    StatusText = "Ready"
+}
+
+function SmartTravel.Stop()
+    SmartTravel.SessionId += 1
+    SmartTravel.IsFlying = false
+
+    if SmartTravel.NoclipConn then SmartTravel.NoclipConn:Disconnect() SmartTravel.NoclipConn = nil end
+    if SmartTravel.MoveConn then SmartTravel.MoveConn:Disconnect() SmartTravel.MoveConn = nil end
+    if SmartTravel.FloatForce then SmartTravel.FloatForce:Destroy() SmartTravel.FloatForce = nil end
+
+    for part, origCol in pairs(SmartTravel.SavedCollide) do
+        if part and part.Parent then part.CanCollide = origCol end
+    end
+    table.clear(SmartTravel.SavedCollide)
+
+    local char = LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum:SetStateEnabled(Enum.HumanoidStateType.Landed, SmartTravel.OrigLandedState)
+            if hum.Health > 0 then hum:ChangeState(Enum.HumanoidStateType.Running) end
+        end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if root then
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            local oldFF = root:FindFirstChild("FloatForce")
+            if oldFF then oldFF:Destroy() end
+        end
+    end
+    SmartTravel.StatusText = "Ready"
+end
+
+LocalPlayer.CharacterAdded:Connect(SmartTravel.Stop)
+
+function SmartTravel.MoveTo(targetPos)
+    SmartTravel.Stop()
+
+    local session = SmartTravel.SessionId
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum or hum.Health <= 0 then return end
+
+    hum.Sit = false
+
+    -- 1. Dưới 30 studs -> Dịch chuyển thẳng tức thì
+    if (targetPos - root.Position).Magnitude <= SmartTravel.SnapDistance then
+        root.CFrame = CFrame.new(targetPos) * root.CFrame.Rotation
+        SmartTravel.StatusText = "Snap (<= 30s)"
+        return
+    end
+
+    SmartTravel.IsFlying = true
+
+    -- 2. Khóa Landed + bật Noclip nhẹ
+    SmartTravel.OrigLandedState = hum:GetStateEnabled(Enum.HumanoidStateType.Landed)
+    hum:SetStateEnabled(Enum.HumanoidStateType.Landed, false)
+    hum:ChangeState(Enum.HumanoidStateType.Freefall)
+
+    for _, part in ipairs(char:GetChildren()) do
+        if part:IsA("BasePart") then
+            SmartTravel.SavedCollide[part] = part.CanCollide
+            part.CanCollide = false
+        end
+    end
+
+    SmartTravel.NoclipConn = RunService.Stepped:Connect(function()
+        if not SmartTravel.IsFlying or SmartTravel.SessionId ~= session then return end
+        local c = LocalPlayer.Character
+        if not c then return end
+        for _, part in ipairs(c:GetChildren()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
+    end)
+
+    -- 3. Gắn FloatForce giữ lơ lửng
+    local bv = Instance.new("BodyVelocity")
+    bv.Name = "FloatForce"
+    bv.P = 1500
+    bv.MaxForce = Vector3.new(100000, 100000, 100000)
+    bv.Velocity = Vector3.zero
+    bv.Parent = root
+    SmartTravel.FloatForce = bv
+
+    local curSpeed = 100
+    local arrived = false
+    local lastTrackPos = root.Position
+    local lastProgress = os.clock()
+
+    SmartTravel.MoveConn = RunService.Heartbeat:Connect(function(dt)
+        if not SmartTravel.IsFlying or SmartTravel.SessionId ~= session then
+            arrived = true
+            return
+        end
+
+        local c = LocalPlayer.Character
+        local r = c and c:FindFirstChild("HumanoidRootPart")
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        if not r or not h or h.Health <= 0 or not bv.Parent then
+            SmartTravel.Stop()
+            arrived = true
+            return
+        end
+
+        if h:GetState() ~= Enum.HumanoidStateType.Freefall then
+            h:ChangeState(Enum.HumanoidStateType.Freefall)
+        end
+
+        local pos = r.Position
+        local diff = targetPos - pos
+        local dist = diff.Magnitude
+
+        -- Vào tầm <= 30 studs -> Snap thẳng tới đích
+        if dist <= SmartTravel.SnapDistance then
+            r.CFrame = CFrame.new(targetPos) * r.CFrame.Rotation
+            arrived = true
+            return
+        end
+
+        -- Kiểm tra kẹt (3.5s)
+        if (pos - lastTrackPos).Magnitude > 12 then
+            lastTrackPos = pos
+            lastProgress = os.clock()
+        elseif (os.clock() - lastProgress) > 3.5 then
+            SmartTravel.Stop()
+            arrived = true
+            return
+        end
+
+        local safeDt = math.min(dt, 0.05)
+        if curSpeed < SmartTravel.Speed then
+            curSpeed = math.min(SmartTravel.Speed, curSpeed + 350 * safeDt)
+        elseif curSpeed > SmartTravel.Speed then
+            curSpeed = math.max(SmartTravel.Speed, curSpeed - 350 * safeDt)
+        end
+
+        -- Giữ độ cao an toàn trên mặt biển (Y >= SafeSeaY) khi còn xa đích
+        local aimY = (dist > 100) and math.max(targetPos.Y, SmartTravel.SafeSeaY) or targetPos.Y
+        local aimPos = Vector3.new(targetPos.X, aimY, targetPos.Z)
+        local aimDiff = aimPos - pos
+        local moveDir = (aimDiff.Magnitude > 0.01) and aimDiff.Unit or diff.Unit
+
+        -- Nếu đang sát mặt nước / dưới biển -> ưu tiên nâng Y lên nhanh
+        if dist > 100 and pos.Y < (SmartTravel.SafeSeaY - 5) then
+            local lift = math.clamp((SmartTravel.SafeSeaY - pos.Y) / 30, 0.25, 1)
+            moveDir = Vector3.new(moveDir.X, math.max(moveDir.Y, lift), moveDir.Z).Unit
+        end
+
+        local step = math.min(dist, curSpeed * safeDt)
+        local nextPos = pos + (moveDir * step)
+
+        local flatLook = Vector3.new(targetPos.X, nextPos.Y, targetPos.Z)
+        local rot = ((flatLook - nextPos).Magnitude > 0.1)
+            and CFrame.lookAt(nextPos, flatLook).Rotation
+            or r.CFrame.Rotation
+
+        r.CFrame = CFrame.new(nextPos) * rot
+        SmartTravel.StatusText = string.format("Bay: %.0f studs (%d/s)", dist, math.floor(curSpeed))
+    end)
+
+    while SmartTravel.IsFlying and SmartTravel.SessionId == session and not arrived do
+        task.wait(0.03)
+    end
+
+    if SmartTravel.IsFlying and SmartTravel.SessionId == session then
+        SmartTravel.Stop()
+    end
+end
+
+-- ====================================================================
+-- GIAO DIỆN TEST NHANH (MẶC ĐỊNH 190 | MIN 150 - MAX 360)
+-- ====================================================================
+local oldGui = ParentGui:FindFirstChild("TestSmartTravelGui")
+if oldGui then oldGui:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "TestSmartTravelGui"
+gui.ResetOnSpawn = false
+gui.Parent = ParentGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(265, 425)
+frame.Position = UDim2.new(1, -280, 0.5, -212)
+frame.BackgroundColor3 = Color3.fromRGB(26, 28, 36)
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -10, 0, 26)
+title.Position = UDim2.fromOffset(5, 4)
+title.BackgroundTransparency = 1
+title.Text = "SmartTravel (150 - 360)"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 13
+title.Parent = frame
+
+local statusLbl = Instance.new("TextLabel")
+statusLbl.Size = UDim2.new(1, -12, 0, 20)
+statusLbl.Position = UDim2.fromOffset(6, 30)
+statusLbl.BackgroundTransparency = 1
+statusLbl.Text = "Status: Ready"
+statusLbl.TextColor3 = Color3.fromRGB(130, 220, 255)
+statusLbl.Font = Enum.Font.Gotham
+statusLbl.TextSize = 12
+statusLbl.Parent = frame
+
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(1, -16, 0, 18)
+speedLabel.Position = UDim2.fromOffset(8, 54)
+speedLabel.BackgroundTransparency = 1
+speedLabel.Text = "Speed: " .. tostring(SmartTravel.Speed) .. " (150 - 360)"
+speedLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
+speedLabel.Font = Enum.Font.GothamSemibold
+speedLabel.TextSize = 12
+speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+speedLabel.Parent = frame
+
+local sliderBg = Instance.new("Frame")
+sliderBg.Size = UDim2.new(1, -16, 0, 14)
+sliderBg.Position = UDim2.fromOffset(8, 76)
+sliderBg.BackgroundColor3 = Color3.fromRGB(50, 54, 68)
+sliderBg.Parent = frame
+Instance.new("UICorner", sliderBg).CornerRadius = UDim.new(1, 0)
+
+local initPct = (SmartTravel.Speed - SmartTravel.MinSpeed) / (SmartTravel.MaxSpeed - SmartTravel.MinSpeed)
+local sliderFill = Instance.new("Frame")
+sliderFill.Size = UDim2.new(initPct, 0, 1, 0)
+sliderFill.BackgroundColor3 = Color3.fromRGB(45, 165, 95)
+sliderFill.Parent = sliderBg
+Instance.new("UICorner", sliderFill).CornerRadius = UDim.new(1, 0)
+
+local sliderKnob = Instance.new("Frame")
+sliderKnob.Size = UDim2.fromOffset(18, 18)
+sliderKnob.AnchorPoint = Vector2.new(0.5, 0.5)
+sliderKnob.Position = UDim2.new(initPct, 0, 0.5, 0)
+sliderKnob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+sliderKnob.Parent = sliderBg
+Instance.new("UICorner", sliderKnob).CornerRadius = UDim.new(1, 0)
+
+local dragging = false
+local function UpdateSlider(posX)
+    local pct = math.clamp((posX - sliderBg.AbsolutePosition.X) / sliderBg.AbsoluteSize.X, 0, 1)
+    local val = math.floor(SmartTravel.MinSpeed + pct * (SmartTravel.MaxSpeed - SmartTravel.MinSpeed) + 0.5)
+    SmartTravel.Speed = val
+    sliderFill.Size = UDim2.new(pct, 0, 1, 0)
+    sliderKnob.Position = UDim2.new(pct, 0, 0.5, 0)
+    speedLabel.Text = "Speed: " .. tostring(val) .. " (150 - 360)"
+end
+
+sliderBg.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        UpdateSlider(input.Position.X)
+    end
+end)
+
+local c1 = UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        UpdateSlider(input.Position.X)
+    end
+end)
+
+local c2 = UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+gui.Destroying:Connect(function()
+    if c1 then c1:Disconnect() end
+    if c2 then c2:Disconnect() end
+    SmartTravel.Stop()
+end)
+
+local stopBtn = Instance.new("TextButton")
+stopBtn.Size = UDim2.new(1, -16, 0, 32)
+stopBtn.Position = UDim2.fromOffset(8, 102)
+stopBtn.BackgroundColor3 = Color3.fromRGB(190, 50, 50)
+stopBtn.Text = "STOP FLIGHT"
+stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+stopBtn.Font = Enum.Font.GothamBold
+stopBtn.TextSize = 13
+stopBtn.Parent = frame
+Instance.new("UICorner", stopBtn).CornerRadius = UDim.new(0, 6)
+stopBtn.MouseButton1Click:Connect(SmartTravel.Stop)
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, -16, 1, -150)
+scroll.Position = UDim2.fromOffset(8, 142)
+scroll.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+scroll.ScrollBarThickness = 5
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.Parent = frame
+Instance.new("UICorner", scroll).CornerRadius = UDim.new(0, 6)
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 4)
+layout.Parent = scroll
+
+local SEA3_SPOTS = {
+    { "Tiki Outpost",       Vector3.new(-16228, 15, 446) },
+    { "Port Town",          Vector3.new(-331, 25, 5523) },
+    { "Castle on the Sea",  Vector3.new(-5000, 320, -3011) },
+    { "Floating Turtle",    Vector3.new(-12550, 345, -7470) },
+    { "Pineapple Town",     Vector3.new(-11352, 336, -10369) },
+    { "Great Tree",         Vector3.new(2164, 25, -6778) },
+    { "Hydra Island (Top)", Vector3.new(5337, 1010, 265) },
+    { "Dragon Dojo",        Vector3.new(5704, 1170, 937) },
+    { "Haunted Castle",     Vector3.new(-9554, 145, 5460) },
+    { "Peanut Island",      Vector3.new(-2092, 40, -10297) },
+    { "Ice Cream Island",   Vector3.new(-842, 68, -10941) },
+    { "Cake Loaf",          Vector3.new(-1970, 40, -11917) },
+    { "Chocolate Island",   Vector3.new(99, 25, -12052) },
+    { "North Pole (Candy)", Vector3.new(-1025, 20, -14259) },
+    { "Temple of Time",     Vector3.new(28974, 14892, -119) },
+}
+
+for _, spot in ipairs(SEA3_SPOTS) do
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, -8, 0, 28)
+    b.BackgroundColor3 = Color3.fromRGB(45, 48, 60)
+    b.Text = spot[1]
+    b.TextColor3 = Color3.fromRGB(235, 235, 235)
+    b.Font = Enum.Font.GothamSemibold
+    b.TextSize = 12
+    b.Parent = scroll
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+
+    b.MouseButton1Click:Connect(function()
+        task.spawn(SmartTravel.MoveTo, spot[2])
+    end)
+end
+
+task.spawn(function()
+    while gui.Parent do
+        statusLbl.Text = SmartTravel.StatusText
+        task.wait(0.1)
+    end
+end) 
