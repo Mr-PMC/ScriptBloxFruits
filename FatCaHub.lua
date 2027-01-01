@@ -505,7 +505,7 @@ local function BuildUI()
         SettingsSection = Tabs.SettingsUI:AddSection("Settings")
         Tabs.SettingsUI:AddToggle("DestroyLava", {
             Title = "Destroy Lava",
-            Description = "Vô hiệu hóa toàn bộ dung nham gây sát thương",
+            Description = "Vô hiệu hóa toàn bộ dung nham",
             Default = false,
             Callback = function(v)
                 DestroyLava.SetEnabled(v)
@@ -514,7 +514,7 @@ local function BuildUI()
 
         Tabs.SettingsUI:AddToggle("WalkOnWater", {
             Title = "Walk On Water",
-            Description = "Đi trên mặt nước biển không mất máu",
+            Description = "Đi trên mặt nước",
             Default = false,
             Callback = function(v)
                 WalkOnWater.SetEnabled(v)
@@ -529,7 +529,7 @@ local function BuildUI()
 
         Tabs.SettingsUI:AddToggle("Noclip", {
             Title = "No Clip",
-            Description = "Đi vật cản",
+            Description = "Đi xuyên vật cản",
             Default = false
         })
 
