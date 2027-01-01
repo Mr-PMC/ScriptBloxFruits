@@ -432,7 +432,7 @@ local function BuildUI()
 
         Tabs.SettingsUI:AddToggle("Noclip", {
             Title = "No Clip",
-            Description = "Đi xuyên tường/vật cản",
+            Description = "Đi vật cản",
             Default = false
         })
 
