@@ -387,34 +387,14 @@ end
 -- ====================================================================
 -- 7. GIAO DIỆN HIỆN TRÊN MÀN HÌNH VÀ CÁC HÀM LÀM VIỆC PHỤ
 -- ====================================================================
-local function BuildUI()
-    if Tabs.TeleportPvP then
-        Tabs.TeleportPvP:AddSection("PvP Mechanics")
-        Tabs.TeleportPvP:AddToggle("Noclip", {
-            Title = "No Clip",
-            Description = "Đi xuyên tường/vật cản",
-            Default = false
-        })
+local ConfigSection = nil
+local SettingsSection = nil
+local SettingsUISection = nil
 
-        Tabs.TeleportPvP:AddToggle("InfiniteJump", {
-            Title = "Infinite Jump",
-            Description = "Nhảy vô hạn, lộn mèo liên tục trên không",
-            Default = false
-        })
-    end
+local function BuildUI()
 
     if Tabs.SettingsUI then
-        Tabs.SettingsUI:AddSection("World & Protection")
-        Tabs.SettingsUI:AddToggle("DestroyLava", {
-            Title = "Destroy Lava",
-            Description = "Vô hiệu hóa toàn bộ dung nham gây sát thương",
-            Default = false,
-            Callback = function(v)
-                DestroyLava.SetEnabled(v)
-            end
-        })
-
-        Tabs.SettingsUI:AddSection("Config File")
+        ConfigSection = Tabs.SettingsUI:AddSection("Config")
         Tabs.SettingsUI:AddButton({
             Title = "Reset Config",
             Description = "Xóa tệp cấu hình đã lưu",
@@ -434,7 +414,28 @@ local function BuildUI()
             end
         })
 
-        Tabs.SettingsUI:AddSection("Automation & Protection")
+        SettingsSection = Tabs.SettingsUI:AddSection("Settings")
+        Tabs.SettingsUI:AddToggle("DestroyLava", {
+            Title = "Destroy Lava",
+            Description = "Vô hiệu hóa toàn bộ dung nham gây sát thương",
+            Default = false,
+            Callback = function(v)
+                DestroyLava.SetEnabled(v)
+            end
+        })
+
+        Tabs.SettingsUI:AddToggle("InfiniteJump", {
+            Title = "Infinite Jump",
+            Description = "Nhảy vô hạn",
+            Default = false
+        })
+
+        Tabs.SettingsUI:AddToggle("Noclip", {
+            Title = "No Clip",
+            Description = "Đi xuyên tường/vật cản",
+            Default = false
+        })
+
         Tabs.SettingsUI:AddToggle("AutoBuso", {
             Title = "Auto Turn On Buso",
             Description = "Tự động bật Haki Vũ Trang",
@@ -452,6 +453,9 @@ local function BuildUI()
             Description = "Chống văng game khi treo máy",
             Default = true
         })
+
+        -- Phần Settings UI: chứa Interface
+        SettingsUISection = Tabs.SettingsUI:AddSection("Settings UI")
     end
 end
 
