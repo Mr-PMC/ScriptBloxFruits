@@ -491,7 +491,7 @@ local SEA3_SPOTS = {
     { "Port Town",          Vector3.new(-331, 25, 5523) },
     { "Castle on the Sea",  Vector3.new(-5000, 320, -3011) },
     { "Mansion",            Vector3.new(-12550, 345, -7470) },
-    { "Floating Turtle",    Vector3.new(-12014.15, 331.75, -9189.06) },
+    { "Floating Turtle",    Vector3.new(-12014, 332, -9189) },
     { "Pineapple Town",     Vector3.new(-11352, 336, -10369) },
     { "Great Tree",         Vector3.new(2164, 25, -6778) },
     { "Hydra Island (Top)", Vector3.new(5337, 1010, 265) },
