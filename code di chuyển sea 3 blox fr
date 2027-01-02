@@ -7,7 +7,7 @@ local CoreGui = game:GetService("CoreGui")
 local LocalPlayer = Players.LocalPlayer
 local ParentGui = (gethui and gethui()) or CoreGui
 
--- 3 cổng nằm sát nhau ở đảo Pháo Đài (gồm cả cổng cam)
+-- 3 cổng nằm sát nhau ở đảo Pháo Đài để né khi bay ngang
 local CASTLE_PORTAL_POS = {
     Vector3.new(-5028, 318, -3207), -- Castle -> Hydra
     Vector3.new(-5061, 318, -3194), -- Castle -> Mansion
@@ -15,7 +15,7 @@ local CASTLE_PORTAL_POS = {
 }
 
 -- ====================================================================
--- MODULE SMART TRAVEL (NHẸ - NÂNG Y TRÁNH BIỂN - CHỈ NÉ CỔNG PHÁO ĐÀI)
+-- MODULE SMART TRAVEL (GỌN NHẸ - NÂNG Y TRÁNH BIỂN - NÉ CỔNG PHÁO ĐÀI)
 -- ====================================================================
 local SmartTravel = {
     IsFlying = false,
@@ -180,7 +180,7 @@ function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid)
             moveDir = Vector3.new(moveDir.X, math.max(moveDir.Y, lift), moveDir.Z).Unit
         end
 
-        -- 2. Chỉ check né khi đang ở sát khu 3 cổng Pháo Đài
+        -- 2. Chỉ check né khi bay ngang khu vực 3 cổng ở Pháo Đài
         if not skipPortalAvoid and math.abs(pos.X + 5060) < 85 and math.abs(pos.Z + 3190) < 85 then
             for _, ap in ipairs(CASTLE_PORTAL_POS) do
                 if math.abs(targetPos.X - ap.X) > 12 or math.abs(targetPos.Z - ap.Z) > 12 then
@@ -219,44 +219,59 @@ function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid)
 end
 
 -- ====================================================================
--- MODULE ROUTER 2 CỔNG CHÍNH (CASTLE <-> HYDRA & CASTLE <-> MANSION)
+-- MODULE ROUTER 3 CỔNG 2 CHIỀU (CHECK TITLE: SHADOW SOVEREIGN & LIBERATOR)
 -- ====================================================================
 local Router = {
     SessionId = 0,
     PortalPenalty = 450,
-    IndraUnlocked = nil,
+    IndraUnlocked = false,
+    TikiUnlocked = false,
 }
 
 local PORTALS = {
-    { Name = "Castle->Hydra",   AtCastle = true,  Entry = Vector3.new(-5028, 318, -3207),  Exit = Vector3.new(5650, 1017, -351) },
-    { Name = "Hydra->Castle",   AtCastle = false, Entry = Vector3.new(5650, 1017, -351),   Exit = Vector3.new(-5028, 318, -3207) },
-    { Name = "Castle->Mansion", AtCastle = true,  Entry = Vector3.new(-5061, 318, -3194),  Exit = Vector3.new(-12464, 378, -7567) },
-    { Name = "Mansion->Castle", AtCastle = false, Entry = Vector3.new(-12464, 378, -7567), Exit = Vector3.new(-5061, 318, -3194) },
+    { Name = "Castle->Hydra",   Req = "Indra",  AtCastle = true,  Entry = Vector3.new(-5028, 318, -3207),  Exit = Vector3.new(5650, 1017, -351) },
+    { Name = "Hydra->Castle",   Req = "Indra",  AtCastle = false, Entry = Vector3.new(5650, 1017, -351),   Exit = Vector3.new(-5028, 318, -3207) },
+    { Name = "Castle->Mansion", Req = "Indra",  AtCastle = true,  Entry = Vector3.new(-5061, 318, -3194),  Exit = Vector3.new(-12464, 378, -7567) },
+    { Name = "Mansion->Castle", Req = "Indra",  AtCastle = false, Entry = Vector3.new(-12464, 378, -7567), Exit = Vector3.new(-5061, 318, -3194) },
+    { Name = "Castle->Tiki",    Req = "Tyrant", AtCastle = true,  Entry = Vector3.new(-5098, 318, -3179),  Exit = Vector3.new(-16800, 84, 291) },
+    { Name = "Tiki->Castle",    Req = "Tyrant", AtCastle = false, Entry = Vector3.new(-16800, 84, 291),    Exit = Vector3.new(-5098, 318, -3179) },
 }
 
-local function CheckIndraUnlocked()
-    if Router.IndraUnlocked == true then return true end
+local function CheckUnlocks()
+    if Router.IndraUnlocked and Router.TikiUnlocked then return end
     local remotes = ReplicatedStorage:FindFirstChild("Remotes")
     local commF = remotes and remotes:FindFirstChild("CommF_")
-    if not commF then
-        Router.IndraUnlocked = false
-        return false
-    end
+    if not commF then return end
 
-    local ok, res = pcall(function() return commF:InvokeServer("GetUnlockables") end)
-    Router.IndraUnlocked = (ok and type(res) == "table" and res.DefeatedIndraTrueForm == true)
-    return Router.IndraUnlocked
+    local ok, titles = pcall(function() return commF:InvokeServer("getTitles") end)
+    if not ok or type(titles) ~= "table" then return end
+
+    for _, t in ipairs(titles) do
+        if type(t) == "table" and t.Unlocked == true then
+            local name = t.Name or t.Title
+            if name == "Shadow Sovereign" then
+                Router.IndraUnlocked = true
+            elseif name == "Liberator of the Sky" then
+                Router.TikiUnlocked = true
+            end
+        end
+    end
 end
 
 local function FindBestPortalPath(startPos, targetPos)
     local bestCost = (startPos - targetPos).Magnitude
     local bestPath = {}
 
-    if not CheckIndraUnlocked() then
-        return bestPath
+    CheckUnlocks()
+
+    local active = {}
+    for _, p in ipairs(PORTALS) do
+        if (p.Req == "Indra" and Router.IndraUnlocked) or (p.Req == "Tyrant" and Router.TikiUnlocked) then
+            table.insert(active, p)
+        end
     end
 
-    for _, p1 in ipairs(PORTALS) do
+    for _, p1 in ipairs(active) do
         local c1 = (startPos - p1.Entry).Magnitude + Router.PortalPenalty + (p1.Exit - targetPos).Magnitude
         if c1 < bestCost then
             bestCost = c1
@@ -264,10 +279,10 @@ local function FindBestPortalPath(startPos, targetPos)
         end
     end
 
-    for _, p1 in ipairs(PORTALS) do
+    for _, p1 in ipairs(active) do
         local dStart = (startPos - p1.Entry).Magnitude + Router.PortalPenalty
         if dStart < bestCost then
-            for _, p2 in ipairs(PORTALS) do
+            for _, p2 in ipairs(active) do
                 if p1 ~= p2 then
                     local c2 = dStart + (p1.Exit - p2.Entry).Magnitude + Router.PortalPenalty + (p2.Exit - targetPos).Magnitude
                     if c2 < bestCost then
@@ -366,7 +381,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -10, 0, 24)
 title.Position = UDim2.fromOffset(5, 4)
 title.BackgroundTransparency = 1
-title.Text = "SmartTravel + 2 Portals"
+title.Text = "SmartTravel + 3 Portals"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 13
@@ -386,7 +401,7 @@ local unlockLbl = Instance.new("TextLabel")
 unlockLbl.Size = UDim2.new(1, -12, 0, 16)
 unlockLbl.Position = UDim2.fromOffset(6, 46)
 unlockLbl.BackgroundTransparency = 1
-unlockLbl.Text = "Cong Indra: Dang kiem tra..."
+unlockLbl.Text = "Indra: ... | Tiki: ..."
 unlockLbl.TextColor3 = Color3.fromRGB(255, 210, 110)
 unlockLbl.Font = Enum.Font.GothamSemibold
 unlockLbl.TextSize = 11
@@ -522,16 +537,15 @@ for _, spot in ipairs(SEA3_SPOTS) do
 end
 
 task.spawn(function()
-    CheckIndraUnlocked()
+    CheckUnlocks()
     while gui.Parent do
         statusLbl.Text = SmartTravel.StatusText
-        if Router.IndraUnlocked then
-            unlockLbl.Text = "Cong Indra: DA MO"
-            unlockLbl.TextColor3 = Color3.fromRGB(115, 235, 145)
-        else
-            unlockLbl.Text = "Cong Indra: CHUA MO (Bay chay)"
-            unlockLbl.TextColor3 = Color3.fromRGB(255, 140, 120)
-        end
+        unlockLbl.Text = string.format("Indra: %s | Tiki: %s",
+            Router.IndraUnlocked and "MO" or "KHOA",
+            Router.TikiUnlocked and "MO" or "KHOA")
+        unlockLbl.TextColor3 = (Router.IndraUnlocked or Router.TikiUnlocked)
+            and Color3.fromRGB(115, 235, 145)
+            or Color3.fromRGB(255, 140, 120)
         task.wait(0.1)
     end
-end) 
+end)
