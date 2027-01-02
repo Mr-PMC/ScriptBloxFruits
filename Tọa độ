@@ -19,7 +19,14 @@ Swan's Room ( sea 2) :
 Green Zone : 18]
 [POS-LOG] [MANUAL] Vector3.new(-1968, 73, -2818) | Yaw: 76°
 [18:46:18]
-[POS-LOG] Exact: Vector3.new(-1967.58, 73.00, -
+
+
+Graveyard Island
+[POS-LOG] [MANUAL] Vector3.new(-5431, 49, -789) | Yaw: -127°
+[18:52:16]
+[POS-LOG] Exact: Vector3.new(-5430.73, 48.51, -788.83)
+
+
 
 
 
