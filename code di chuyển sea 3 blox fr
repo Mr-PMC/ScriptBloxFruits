@@ -1,4 +1,5 @@
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
@@ -6,8 +7,15 @@ local CoreGui = game:GetService("CoreGui")
 local LocalPlayer = Players.LocalPlayer
 local ParentGui = (gethui and gethui()) or CoreGui
 
+-- 3 cổng nằm sát nhau ở đảo Pháo Đài (gồm cả cổng cam)
+local CASTLE_PORTAL_POS = {
+    Vector3.new(-5028, 318, -3207), -- Castle -> Hydra
+    Vector3.new(-5061, 318, -3194), -- Castle -> Mansion
+    Vector3.new(-5098, 318, -3179), -- Castle -> Tiki (cam)
+}
+
 -- ====================================================================
--- MODULE SMART TRAVEL (TỐI GIẢN - NÂNG Y TRÁNH BIỂN - 150 ĐẾN 360)
+-- MODULE SMART TRAVEL (NHẸ - NÂNG Y TRÁNH BIỂN - CHỈ NÉ CỔNG PHÁO ĐÀI)
 -- ====================================================================
 local SmartTravel = {
     IsFlying = false,
@@ -16,13 +24,14 @@ local SmartTravel = {
     MinSpeed = 150,
     MaxSpeed = 360,
     SnapDistance = 30,
-    SafeSeaY = 45, -- Độ cao tối thiểu khi bay qua biển
+    SafeSeaY = 45,
 
     MoveConn = nil,
     NoclipConn = nil,
     FloatForce = nil,
     SavedCollide = {},
     OrigLandedState = true,
+    PhasePrefix = "",
     StatusText = "Ready"
 }
 
@@ -57,29 +66,27 @@ function SmartTravel.Stop()
     SmartTravel.StatusText = "Ready"
 end
 
-LocalPlayer.CharacterAdded:Connect(SmartTravel.Stop)
-
-function SmartTravel.MoveTo(targetPos)
+function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid)
     SmartTravel.Stop()
 
+    local snapDist = customSnap or SmartTravel.SnapDistance
+    local landOffset = customSnap and Vector3.zero or Vector3.new(0, 2, 0)
     local session = SmartTravel.SessionId
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not root or not hum or hum.Health <= 0 then return end
+    if not root or not hum or hum.Health <= 0 then return false end
 
     hum.Sit = false
 
-    -- 1. Dưới 30 studs -> Dịch chuyển thẳng tức thì
-    if (targetPos - root.Position).Magnitude <= SmartTravel.SnapDistance then
-        root.CFrame = CFrame.new(targetPos) * root.CFrame.Rotation
-        SmartTravel.StatusText = "Snap (<= 30s)"
-        return
+    if (targetPos - root.Position).Magnitude <= snapDist then
+        root.CFrame = CFrame.new(targetPos + landOffset) * root.CFrame.Rotation
+        SmartTravel.StatusText = SmartTravel.PhasePrefix .. "Snap!"
+        return true
     end
 
     SmartTravel.IsFlying = true
 
-    -- 2. Khóa Landed + bật Noclip nhẹ
     SmartTravel.OrigLandedState = hum:GetStateEnabled(Enum.HumanoidStateType.Landed)
     hum:SetStateEnabled(Enum.HumanoidStateType.Landed, false)
     hum:ChangeState(Enum.HumanoidStateType.Freefall)
@@ -102,7 +109,6 @@ function SmartTravel.MoveTo(targetPos)
         end
     end)
 
-    -- 3. Gắn FloatForce giữ lơ lửng
     local bv = Instance.new("BodyVelocity")
     bv.Name = "FloatForce"
     bv.P = 1500
@@ -113,6 +119,7 @@ function SmartTravel.MoveTo(targetPos)
 
     local curSpeed = 100
     local arrived = false
+    local reached = false
     local lastTrackPos = root.Position
     local lastProgress = os.clock()
 
@@ -139,18 +146,17 @@ function SmartTravel.MoveTo(targetPos)
         local diff = targetPos - pos
         local dist = diff.Magnitude
 
-        -- Vào tầm <= 30 studs -> Snap thẳng tới đích
-        if dist <= SmartTravel.SnapDistance then
-            r.CFrame = CFrame.new(targetPos) * r.CFrame.Rotation
+        if dist <= snapDist then
+            r.CFrame = CFrame.new(targetPos + landOffset) * r.CFrame.Rotation
+            reached = true
             arrived = true
             return
         end
 
-        -- Kiểm tra kẹt (3.5s)
-        if (pos - lastTrackPos).Magnitude > 12 then
+        if (pos - lastTrackPos).Magnitude > 10 then
             lastTrackPos = pos
             lastProgress = os.clock()
-        elseif (os.clock() - lastProgress) > 3.5 then
+        elseif (os.clock() - lastProgress) > 4.0 then
             SmartTravel.Stop()
             arrived = true
             return
@@ -163,16 +169,31 @@ function SmartTravel.MoveTo(targetPos)
             curSpeed = math.max(SmartTravel.Speed, curSpeed - 350 * safeDt)
         end
 
-        -- Giữ độ cao an toàn trên mặt biển (Y >= SafeSeaY) khi còn xa đích
+        -- 1. Giữ cao trên mặt biển khi còn xa đích
         local aimY = (dist > 100) and math.max(targetPos.Y, SmartTravel.SafeSeaY) or targetPos.Y
         local aimPos = Vector3.new(targetPos.X, aimY, targetPos.Z)
         local aimDiff = aimPos - pos
         local moveDir = (aimDiff.Magnitude > 0.01) and aimDiff.Unit or diff.Unit
 
-        -- Nếu đang sát mặt nước / dưới biển -> ưu tiên nâng Y lên nhanh
         if dist > 100 and pos.Y < (SmartTravel.SafeSeaY - 5) then
             local lift = math.clamp((SmartTravel.SafeSeaY - pos.Y) / 30, 0.25, 1)
             moveDir = Vector3.new(moveDir.X, math.max(moveDir.Y, lift), moveDir.Z).Unit
+        end
+
+        -- 2. Chỉ check né khi đang ở sát khu 3 cổng Pháo Đài
+        if not skipPortalAvoid and math.abs(pos.X + 5060) < 85 and math.abs(pos.Z + 3190) < 85 then
+            for _, ap in ipairs(CASTLE_PORTAL_POS) do
+                if math.abs(targetPos.X - ap.X) > 12 or math.abs(targetPos.Z - ap.Z) > 12 then
+                    local dx, dz = pos.X - ap.X, pos.Z - ap.Z
+                    local hDistSq = dx * dx + dz * dz
+                    if hDistSq < 900 and pos.Y > (ap.Y - 15) and pos.Y < (ap.Y + 38) then
+                        moveDir = (hDistSq < 484)
+                            and Vector3.new(0, 1, 0)
+                            or Vector3.new(moveDir.X, math.max(moveDir.Y, 0.9), moveDir.Z).Unit
+                        break
+                    end
+                end
+            end
         end
 
         local step = math.min(dist, curSpeed * safeDt)
@@ -184,7 +205,7 @@ function SmartTravel.MoveTo(targetPos)
             or r.CFrame.Rotation
 
         r.CFrame = CFrame.new(nextPos) * rot
-        SmartTravel.StatusText = string.format("Bay: %.0f studs (%d/s)", dist, math.floor(curSpeed))
+        SmartTravel.StatusText = string.format("%s%.0f s (%d/s)", SmartTravel.PhasePrefix, dist, math.floor(curSpeed))
     end)
 
     while SmartTravel.IsFlying and SmartTravel.SessionId == session and not arrived do
@@ -193,6 +214,133 @@ function SmartTravel.MoveTo(targetPos)
 
     if SmartTravel.IsFlying and SmartTravel.SessionId == session then
         SmartTravel.Stop()
+    end
+    return reached
+end
+
+-- ====================================================================
+-- MODULE ROUTER 2 CỔNG CHÍNH (CASTLE <-> HYDRA & CASTLE <-> MANSION)
+-- ====================================================================
+local Router = {
+    SessionId = 0,
+    PortalPenalty = 450,
+    IndraUnlocked = nil,
+}
+
+local PORTALS = {
+    { Name = "Castle->Hydra",   AtCastle = true,  Entry = Vector3.new(-5028, 318, -3207),  Exit = Vector3.new(5650, 1017, -351) },
+    { Name = "Hydra->Castle",   AtCastle = false, Entry = Vector3.new(5650, 1017, -351),   Exit = Vector3.new(-5028, 318, -3207) },
+    { Name = "Castle->Mansion", AtCastle = true,  Entry = Vector3.new(-5061, 318, -3194),  Exit = Vector3.new(-12464, 378, -7567) },
+    { Name = "Mansion->Castle", AtCastle = false, Entry = Vector3.new(-12464, 378, -7567), Exit = Vector3.new(-5061, 318, -3194) },
+}
+
+local function CheckIndraUnlocked()
+    if Router.IndraUnlocked == true then return true end
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local commF = remotes and remotes:FindFirstChild("CommF_")
+    if not commF then
+        Router.IndraUnlocked = false
+        return false
+    end
+
+    local ok, res = pcall(function() return commF:InvokeServer("GetUnlockables") end)
+    Router.IndraUnlocked = (ok and type(res) == "table" and res.DefeatedIndraTrueForm == true)
+    return Router.IndraUnlocked
+end
+
+local function FindBestPortalPath(startPos, targetPos)
+    local bestCost = (startPos - targetPos).Magnitude
+    local bestPath = {}
+
+    if not CheckIndraUnlocked() then
+        return bestPath
+    end
+
+    for _, p1 in ipairs(PORTALS) do
+        local c1 = (startPos - p1.Entry).Magnitude + Router.PortalPenalty + (p1.Exit - targetPos).Magnitude
+        if c1 < bestCost then
+            bestCost = c1
+            bestPath = { p1 }
+        end
+    end
+
+    for _, p1 in ipairs(PORTALS) do
+        local dStart = (startPos - p1.Entry).Magnitude + Router.PortalPenalty
+        if dStart < bestCost then
+            for _, p2 in ipairs(PORTALS) do
+                if p1 ~= p2 then
+                    local c2 = dStart + (p1.Exit - p2.Entry).Magnitude + Router.PortalPenalty + (p2.Exit - targetPos).Magnitude
+                    if c2 < bestCost then
+                        bestCost = c2
+                        bestPath = { p1, p2 }
+                    end
+                end
+            end
+        end
+    end
+
+    return bestPath
+end
+
+local function EnterAndWaitPortal(portal, routeId)
+    local deadline = os.clock() + 3.5
+    while os.clock() < deadline do
+        if Router.SessionId ~= routeId then return false end
+        local char = LocalPlayer.Character
+        local r = char and char:FindFirstChild("HumanoidRootPart")
+        local h = char and char:FindFirstChildOfClass("Humanoid")
+        if r and (r.Position - portal.Entry).Magnitude > 1000 then
+            task.wait(0.55)
+            return true
+        end
+        if h and r and (r.Position - portal.Entry).Magnitude > 2 then
+            h:MoveTo(portal.Entry)
+        end
+        task.wait(0.1)
+    end
+    return false
+end
+
+function Router.Stop()
+    Router.SessionId += 1
+    SmartTravel.PhasePrefix = ""
+    SmartTravel.Stop()
+end
+
+LocalPlayer.CharacterAdded:Connect(Router.Stop)
+
+function Router.GoTo(targetPos)
+    Router.Stop()
+    local routeId = Router.SessionId
+
+    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    SmartTravel.StatusText = "Dang tinh lo trinh..."
+    local path = FindBestPortalPath(root.Position, targetPos)
+
+    for idx, portal in ipairs(path) do
+        if Router.SessionId ~= routeId then return end
+
+        SmartTravel.PhasePrefix = string.format("[Cong %d/%d: %s] ", idx, #path, portal.Name)
+
+        if portal.AtCastle then
+            if not SmartTravel.MoveTo(portal.Entry + Vector3.new(0, 42, 0), 3, false) or Router.SessionId ~= routeId then return end
+            if not SmartTravel.MoveTo(portal.Entry - Vector3.new(0, 3, 0), 2, true) or Router.SessionId ~= routeId then return end
+        else
+            if not SmartTravel.MoveTo(portal.Entry, 4, true) or Router.SessionId ~= routeId then return end
+        end
+
+        SmartTravel.StatusText = "Doi dich chuyen: " .. portal.Name
+        if not EnterAndWaitPortal(portal, routeId) then
+            break
+        end
+    end
+
+    if Router.SessionId == routeId then
+        SmartTravel.PhasePrefix = (#path > 0) and "[Ve dich] " or "[Bay thang] "
+        SmartTravel.MoveTo(targetPos, nil, false)
+        SmartTravel.PhasePrefix = ""
     end
 end
 
@@ -208,35 +356,45 @@ gui.ResetOnSpawn = false
 gui.Parent = ParentGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(265, 425)
-frame.Position = UDim2.new(1, -280, 0.5, -212)
+frame.Size = UDim2.fromOffset(275, 440)
+frame.Position = UDim2.new(1, -290, 0.5, -220)
 frame.BackgroundColor3 = Color3.fromRGB(26, 28, 36)
 frame.Parent = gui
 Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -10, 0, 26)
+title.Size = UDim2.new(1, -10, 0, 24)
 title.Position = UDim2.fromOffset(5, 4)
 title.BackgroundTransparency = 1
-title.Text = "SmartTravel (150 - 360)"
+title.Text = "SmartTravel + 2 Portals"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 13
 title.Parent = frame
 
 local statusLbl = Instance.new("TextLabel")
-statusLbl.Size = UDim2.new(1, -12, 0, 20)
-statusLbl.Position = UDim2.fromOffset(6, 30)
+statusLbl.Size = UDim2.new(1, -12, 0, 18)
+statusLbl.Position = UDim2.fromOffset(6, 28)
 statusLbl.BackgroundTransparency = 1
-statusLbl.Text = "Status: Ready"
+statusLbl.Text = "Ready"
 statusLbl.TextColor3 = Color3.fromRGB(130, 220, 255)
 statusLbl.Font = Enum.Font.Gotham
-statusLbl.TextSize = 12
+statusLbl.TextSize = 11
 statusLbl.Parent = frame
+
+local unlockLbl = Instance.new("TextLabel")
+unlockLbl.Size = UDim2.new(1, -12, 0, 16)
+unlockLbl.Position = UDim2.fromOffset(6, 46)
+unlockLbl.BackgroundTransparency = 1
+unlockLbl.Text = "Cong Indra: Dang kiem tra..."
+unlockLbl.TextColor3 = Color3.fromRGB(255, 210, 110)
+unlockLbl.Font = Enum.Font.GothamSemibold
+unlockLbl.TextSize = 11
+unlockLbl.Parent = frame
 
 local speedLabel = Instance.new("TextLabel")
 speedLabel.Size = UDim2.new(1, -16, 0, 18)
-speedLabel.Position = UDim2.fromOffset(8, 54)
+speedLabel.Position = UDim2.fromOffset(8, 66)
 speedLabel.BackgroundTransparency = 1
 speedLabel.Text = "Speed: " .. tostring(SmartTravel.Speed) .. " (150 - 360)"
 speedLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
@@ -247,7 +405,7 @@ speedLabel.Parent = frame
 
 local sliderBg = Instance.new("Frame")
 sliderBg.Size = UDim2.new(1, -16, 0, 14)
-sliderBg.Position = UDim2.fromOffset(8, 76)
+sliderBg.Position = UDim2.fromOffset(8, 88)
 sliderBg.BackgroundColor3 = Color3.fromRGB(50, 54, 68)
 sliderBg.Parent = frame
 Instance.new("UICorner", sliderBg).CornerRadius = UDim.new(1, 0)
@@ -299,12 +457,12 @@ end)
 gui.Destroying:Connect(function()
     if c1 then c1:Disconnect() end
     if c2 then c2:Disconnect() end
-    SmartTravel.Stop()
+    Router.Stop()
 end)
 
 local stopBtn = Instance.new("TextButton")
-stopBtn.Size = UDim2.new(1, -16, 0, 32)
-stopBtn.Position = UDim2.fromOffset(8, 102)
+stopBtn.Size = UDim2.new(1, -16, 0, 30)
+stopBtn.Position = UDim2.fromOffset(8, 112)
 stopBtn.BackgroundColor3 = Color3.fromRGB(190, 50, 50)
 stopBtn.Text = "STOP FLIGHT"
 stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -312,11 +470,11 @@ stopBtn.Font = Enum.Font.GothamBold
 stopBtn.TextSize = 13
 stopBtn.Parent = frame
 Instance.new("UICorner", stopBtn).CornerRadius = UDim.new(0, 6)
-stopBtn.MouseButton1Click:Connect(SmartTravel.Stop)
+stopBtn.MouseButton1Click:Connect(Router.Stop)
 
 local scroll = Instance.new("ScrollingFrame")
-scroll.Size = UDim2.new(1, -16, 1, -150)
-scroll.Position = UDim2.fromOffset(8, 142)
+scroll.Size = UDim2.new(1, -16, 1, -156)
+scroll.Position = UDim2.fromOffset(8, 148)
 scroll.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
 scroll.ScrollBarThickness = 5
 scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -332,11 +490,12 @@ local SEA3_SPOTS = {
     { "Tiki Outpost",       Vector3.new(-16228, 15, 446) },
     { "Port Town",          Vector3.new(-331, 25, 5523) },
     { "Castle on the Sea",  Vector3.new(-5000, 320, -3011) },
-    { "Floating Turtle",    Vector3.new(-12550, 345, -7470) },
+    { "Mansion",            Vector3.new(-12550, 345, -7470) },
+    { "Floating Turtle",    Vector3.new(-12014.15, 331.75, -9189.06) },
     { "Pineapple Town",     Vector3.new(-11352, 336, -10369) },
     { "Great Tree",         Vector3.new(2164, 25, -6778) },
     { "Hydra Island (Top)", Vector3.new(5337, 1010, 265) },
-    { "Dragon Dojo",        Vector3.new(5704, 1170, 937) },
+    { "Dragon Dojo",        Vector3.new(5704, 1212, 937) },
     { "Haunted Castle",     Vector3.new(-9554, 145, 5460) },
     { "Peanut Island",      Vector3.new(-2092, 40, -10297) },
     { "Ice Cream Island",   Vector3.new(-842, 68, -10941) },
@@ -358,13 +517,21 @@ for _, spot in ipairs(SEA3_SPOTS) do
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
 
     b.MouseButton1Click:Connect(function()
-        task.spawn(SmartTravel.MoveTo, spot[2])
+        task.spawn(Router.GoTo, spot[2])
     end)
 end
 
 task.spawn(function()
+    CheckIndraUnlocked()
     while gui.Parent do
         statusLbl.Text = SmartTravel.StatusText
+        if Router.IndraUnlocked then
+            unlockLbl.Text = "Cong Indra: DA MO"
+            unlockLbl.TextColor3 = Color3.fromRGB(115, 235, 145)
+        else
+            unlockLbl.Text = "Cong Indra: CHUA MO (Bay chay)"
+            unlockLbl.TextColor3 = Color3.fromRGB(255, 140, 120)
+        end
         task.wait(0.1)
     end
 end) 
