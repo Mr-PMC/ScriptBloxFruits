@@ -10,7 +10,7 @@ local LocalPlayer = Players.LocalPlayer
 local ParentGui = (gethui and gethui()) or CoreGui
 
 -- ====================================================================
--- 1. CẤU HÌNH DỮ LIỆU TỪNG SEA (CHỈ CẦN THÊM / SỬA TẠI ĐÂY)
+-- 1. CẤU HÌNH DỮ LIỆU TỪNG SEA
 -- ====================================================================
 local SEA_1 = {
     Name = "Sea 1",
@@ -33,27 +33,51 @@ local SEA_1 = {
     AvoidPortals = {},
     Portals = {},
     Zones = {},
-    NpcTransitions = {},
+    Transitions = {},
 }
 
 local SEA_2 = {
     Name = "Sea 2",
     Islands = {
-        { "Kingdom of Rose",  Vector3.new(-450, 73, 1836),    false },
-        { "Cafe",             Vector3.new(-380, 73, 298),     false },
-        { "Mansion (Swan)",   Vector3.new(-287, 306, 598),    false },
-        { "Green Zone",       Vector3.new(-2448, 73, -3215),  false },
-        { "Graveyard",        Vector3.new(-5389, 9, -464),    false },
-        { "Snow Mountain",    Vector3.new(647, 401, -5107),   false },
-        { "Hot and Cold",     Vector3.new(-4862, 38, -4651),  false },
-        { "Cursed Ship",      Vector3.new(923, 127, 32853),   false },
-        { "Ice Castle",       Vector3.new(5567, 28, -6378),   false },
-        { "Forgotten Island", Vector3.new(-3054, 237, -10146),false },
+        { "Kingdom of Rose",  Vector3.new(-11, 19, 2827),      false },
+        { "Café",             Vector3.new(-380, 73, 303),      false },
+        { "Mansion",          Vector3.new(-440, 332, 638),     false },
+        { "Dark Arena",       Vector3.new(3807, 12, -3452),    false },
+        { "Swan's Room",      Vector3.new(2292, 15, 724),      false },
+        { "Green Zone",       Vector3.new(-1968, 73, -2818),   false },
+        { "Factory",          Vector3.new(431, 238, -433),     false },
+        { "Colosseum",        Vector3.new(-1836, 73, 1360),    false },
+        { "Graveyard Island", Vector3.new(-5431, 49, -789),    false },
+        { "Snow Mountain",    Vector3.new(386, 401, -5396),    false },
+        { "Hot and Cold",     Vector3.new(-5938, 29, -5041),   false },
+        { "Cursed Ship",      Vector3.new(848, 125, 32875),    false },
+        { "Ice Castle",       Vector3.new(5658, 28, -6212),    false },
+        { "Forgotten Island", Vector3.new(-3027, 239, -10194), false },
+        { "North Pole",       Vector3.new(-5498, 25, 1199),    false },
     },
     AvoidPortals = {},
     Portals = {},
-    Zones = {},
-    NpcTransitions = {},
+    Zones = {
+        CursedShip = {
+            Check = function(pos) return pos.Z > 25000 end,
+            UnlockKey = "CursedShipUnlocked",
+            FallbackDirect = true,
+        },
+    },
+    Transitions = {
+        {
+            FromZone = "MainMap", ToZone = "CursedShip",
+            IsTouch = true,
+            Entry = Vector3.new(-6497, 89, -117),
+            Label = "[Vao Cursed Ship]"
+        },
+        {
+            FromZone = "CursedShip", ToZone = "MainMap",
+            IsTouch = true,
+            Entry = Vector3.new(920, 155, 32839),
+            Label = "[Ra Cursed Ship]"
+        },
+    },
 }
 
 local SEA_3 = {
@@ -70,12 +94,12 @@ local SEA_3 = {
         { "Temple of Time",     Vector3.new(28611, 14896, 105),  true  },
         { "Hydra Island (Top)", Vector3.new(5337, 1010, 265),    false },
         { "Dragon Dojo",        Vector3.new(5704, 1212, 937),    false },
-        { "Haunted Castle",     Vector3.new(-9554, 145, 5460),   false },
-        { "Peanut Island",      Vector3.new(-2092, 40, -10297),  false },
+        { "Haunted Castle",     Vector3.new(-9514, 142, 5704),   false },
+        { "Peanut Island",      Vector3.new(-2131, 38, -10106),  false },
         { "Ice Cream Island",   Vector3.new(-842, 68, -10941),   false },
         { "Cake Loaf",          Vector3.new(-1970, 40, -11917),  false },
         { "Chocolate Island",   Vector3.new(99, 25, -12052),     false },
-        { "North Pole (Candy)", Vector3.new(-1025, 20, -14259),  false },
+        { "North Pole (Candy)", Vector3.new(-1095, 25, -14527),  false },
     },
     AvoidCenter = Vector3.new(-5060, 318, -3190),
     AvoidPortals = {
@@ -105,28 +129,28 @@ local SEA_3 = {
             LockMsg = "Khoa: Can ha Tyrant de xuong Submerged!",
         },
     },
-    NpcTransitions = {
+    Transitions = {
         {
             FromZone = "MainMap", ToZone = "Temple",
-            NpcPos = Vector3.new(3033, 2281, -7325), NpcName = "Mysterious Force",
+            Entry = Vector3.new(3033, 2281, -7325), NpcName = "Mysterious Force",
             RemotePath = "Remotes.CommF_", Args = { "RaceV4Progress", "Teleport" },
             Label = "[Vao Temple]"
         },
         {
             FromZone = "Temple", ToZone = "MainMap",
-            NpcPos = Vector3.new(28611, 14896, 105), NpcName = "Mysterious Force3",
+            Entry = Vector3.new(28611, 14896, 105), NpcName = "Mysterious Force3",
             RemotePath = "Remotes.CommF_", Args = { "RaceV4Progress", "TeleportBack" },
             Label = "[Roi Temple]"
         },
         {
             FromZone = "MainMap", ToZone = "Submerged",
-            NpcPos = Vector3.new(-16269, 24, 1372), NpcName = "Submarine Worker",
+            Entry = Vector3.new(-16269, 24, 1372), NpcName = "Submarine Worker",
             RemotePath = "Modules.Net.RF/SubmarineWorkerSpeak", Args = { "TravelToSubmergedIsland" },
             Label = "[Xuong Dao Ngam]"
         },
         {
             FromZone = "Submerged", ToZone = "MainMap",
-            NpcPos = Vector3.new(11428, -2156, 9726), NpcName = "Submarine Worker2",
+            Entry = Vector3.new(11428, -2156, 9726), NpcName = "Submarine Worker2",
             RemotePath = "Modules.Net.RF/SubmarineTransportation", Args = { "InitiateTeleport", "Tiki Outpost" },
             Label = "[Len Tiki]"
         },
@@ -154,7 +178,7 @@ local function ResolveRemote(pathStr)
 end
 
 -- ====================================================================
--- 2. MODULE SMART TRAVEL (HỖ TRỢ GIỮ LƠ LỬNG ĐẾN KHI TẮT NÚT GẠT)
+-- 2. MODULE SMART TRAVEL (CHỐNG GIẬT LÙI & GIỮ LƠ LỬNG)
 -- ====================================================================
 local SmartTravel = {
     IsFlying = false,
@@ -211,6 +235,7 @@ function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid, keepHover)
 
     local snapDist = customSnap or SmartTravel.SnapDistance
     local landOffset = customSnap and Vector3.zero or Vector3.new(0, 2, 0)
+    local finalPos = targetPos + landOffset
     local session = SmartTravel.SessionId
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -254,6 +279,7 @@ function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid, keepHover)
     local arrived = false
     local reached = false
     local holding = false
+    local verifyUntil = 0
     local lastTrackPos = root.Position
     local lastProgress = os.clock()
 
@@ -270,7 +296,9 @@ function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid, keepHover)
         local r = c and c:FindFirstChild("HumanoidRootPart")
         local h = c and c:FindFirstChildOfClass("Humanoid")
         if not r or not h or h.Health <= 0 or not bv.Parent then
+            local died = (h and h.Health <= 0)
             SmartTravel.Stop()
+            if died then SmartTravel.StatusText = "Cho hoi sinh..." end
             arrived = true
             return
         end
@@ -279,27 +307,49 @@ function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid, keepHover)
             h:ChangeState(Enum.HumanoidStateType.Freefall)
         end
 
-        -- Khi đã tới đích và đang giữ lơ lửng (chờ tắt nút gạt)
+        local pos = r.Position
+
         if holding then
             bv.Velocity = Vector3.zero
             r.AssemblyLinearVelocity = Vector3.zero
             r.AssemblyAngularVelocity = Vector3.zero
+
+            local curDist = (pos - finalPos).Magnitude
+            if not keepHover and curDist > 500 then
+                reached = true
+                arrived = true
+                return
+            end
+            if curDist > (snapDist + 12) then
+                holding = false
+                curSpeed = 120
+                lastTrackPos = pos
+                lastProgress = os.clock()
+                SmartTravel.StatusText = SmartTravel.PhasePrefix .. "Bi keo lui -> Bay tiep!"
+                return
+            end
+            if not keepHover and os.clock() >= verifyUntil then
+                reached = true
+                arrived = true
+            end
             return
         end
 
-        local pos = r.Position
         local diff = targetPos - pos
         local dist = diff.Magnitude
 
         if dist <= snapDist then
-            r.CFrame = CFrame.new(targetPos + landOffset) * r.CFrame.Rotation
+            r.CFrame = CFrame.new(finalPos) * r.CFrame.Rotation
             bv.Velocity = Vector3.zero
             r.AssemblyLinearVelocity = Vector3.zero
-            reached = true
-            arrived = true
+            holding = true
             if keepHover then
-                holding = true
+                reached = true
+                arrived = true
                 SmartTravel.StatusText = "Da toi dich (Dang giu lo lung)"
+            else
+                verifyUntil = os.clock() + 0.25
+                SmartTravel.StatusText = SmartTravel.PhasePrefix .. "Dang on dinh..."
             end
             return
         end
@@ -363,7 +413,6 @@ function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid, keepHover)
         task.wait(0.03)
     end
 
-    -- Chỉ hạ xuống đất khi là chặng trung gian (không giữ lơ lửng)
     if not keepHover and SmartTravel.IsFlying and SmartTravel.SessionId == session then
         SmartTravel.Stop()
     end
@@ -371,14 +420,18 @@ function SmartTravel.MoveTo(targetPos, customSnap, skipPortalAvoid, keepHover)
 end
 
 -- ====================================================================
--- 3. MODULE ROUTER ĐA TẦNG
+-- 3. MODULE ROUTER ĐA TẦNG (CHỐNG KẸT CỔNG & KIÊN TRÌ ĐẾN ĐÍCH)
 -- ====================================================================
 local Router = {
     SessionId = 0,
     PortalPenalty = 450,
+    WarpSettleTime = 1.0,
+    PlayerLevel = 0,
+    CursedShipUnlocked = false,
     IndraUnlocked = false,
     TikiUnlocked = false,
     TempleUnlocked = false,
+    IsToggleOnFn = function() return false end,
 }
 
 local function GetZone(pos)
@@ -386,6 +439,35 @@ local function GetZone(pos)
         if cfg.Check(pos) then return zoneName end
     end
     return "MainMap"
+end
+
+local function SettleAfterWarp(routeId, seconds)
+    local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not r then
+        task.wait(seconds)
+        return Router.SessionId == routeId
+    end
+
+    SmartTravel.StatusText = "Dang on dinh map..."
+    local bv = Instance.new("BodyVelocity")
+    bv.Name = "__TempHover"
+    bv.P = 1500
+    bv.MaxForce = Vector3.new(100000, 100000, 100000)
+    bv.Velocity = Vector3.zero
+    bv.Parent = r
+
+    local deadline = os.clock() + seconds
+    while os.clock() < deadline do
+        if Router.SessionId ~= routeId or not r.Parent then
+            if bv.Parent then bv:Destroy() end
+            return false
+        end
+        r.AssemblyLinearVelocity = Vector3.zero
+        task.wait(0.05)
+    end
+
+    if bv.Parent then bv:Destroy() end
+    return Router.SessionId == routeId
 end
 
 local function EnsureZoneMapLoaded(zoneName, targetPos)
@@ -412,6 +494,13 @@ local function EnsureZoneMapLoaded(zoneName, targetPos)
 end
 
 local function CheckUnlocks()
+    local data = LocalPlayer:FindFirstChild("Data")
+    local lvlObj = data and data:FindFirstChild("Level")
+    if lvlObj and lvlObj:IsA("ValueBase") then
+        Router.PlayerLevel = tonumber(lvlObj.Value) or 0
+        Router.CursedShipUnlocked = (Router.PlayerLevel >= 1000)
+    end
+
     if ActiveSea ~= SEA_3 then return end
     local commF = ResolveRemote("Remotes.CommF_")
     if not commF then return end
@@ -472,27 +561,65 @@ local function FindBestPortalPath(startPos, targetPos)
     return bestPath
 end
 
-local function EnterAndWaitPortal(portal, routeId)
-    local deadline = os.clock() + 3.5
-    while os.clock() < deadline do
+-- Hàm chung cho Cổng & Cửa tàu: nếu kẹt đứng trong cổng sau 1.3s -> bay lên thoát khỏi Hitbox rồi hạ vào lại
+local function EnterTouchWarp(entryPos, atAvoidZone, checkSuccessFn, routeId)
+    local basePrefix = SmartTravel.PhasePrefix
+    for attempt = 1, 3 do
         if Router.SessionId ~= routeId then return false end
-        local char = LocalPlayer.Character
-        local r = char and char:FindFirstChild("HumanoidRootPart")
-        local h = char and char:FindFirstChildOfClass("Humanoid")
-        if r and (r.Position - portal.Entry).Magnitude > 1000 then
-            task.wait(0.55)
-            return true
+
+        if attempt > 1 then
+            SmartTravel.PhasePrefix = string.format("[Thoat ra vao lai %d/3] ", attempt)
+            if not SmartTravel.MoveTo(entryPos + Vector3.new(0, 38, 0), 3, not atAvoidZone, false) or Router.SessionId ~= routeId then
+                return false
+            end
+            task.wait(0.2)
+            if Router.SessionId ~= routeId then return false end
+            SmartTravel.PhasePrefix = basePrefix
         end
-        if h and r and (r.Position - portal.Entry).Magnitude > 2 then
-            h:MoveTo(portal.Entry)
+
+        if atAvoidZone then
+            if attempt == 1 then
+                if not SmartTravel.MoveTo(entryPos + Vector3.new(0, 42, 0), 3, false, false) or Router.SessionId ~= routeId then
+                    return false
+                end
+            end
+            if not SmartTravel.MoveTo(entryPos - Vector3.new(0, 3, 0), 2, true, false) or Router.SessionId ~= routeId then
+                return false
+            end
+        else
+            local targetEntry = (attempt > 1) and (entryPos - Vector3.new(0, 3, 0)) or entryPos
+            if not SmartTravel.MoveTo(targetEntry, 3, true, false) or Router.SessionId ~= routeId then
+                return false
+            end
         end
-        task.wait(0.1)
+
+        SmartTravel.StatusText = basePrefix .. "Doi dich chuyen..."
+        local deadline = os.clock() + 1.3
+        while os.clock() < deadline do
+            if Router.SessionId ~= routeId then return false end
+            local char = LocalPlayer.Character
+            local r = char and char:FindFirstChild("HumanoidRootPart")
+            local h = char and char:FindFirstChildOfClass("Humanoid")
+            if not r or not h or h.Health <= 0 then return false end
+
+            if checkSuccessFn(r.Position) then
+                return SettleAfterWarp(routeId, Router.WarpSettleTime)
+            end
+
+            local dist = (r.Position - entryPos).Magnitude
+            if dist > 25 then
+                break -- Bị kéo lùi -> vòng lặp tiếp theo tự bay lại vào cổng
+            elseif dist > 2 then
+                h:MoveTo(entryPos)
+            end
+            task.wait(0.1)
+        end
     end
     return false
 end
 
 local function FindTransition(fromZone, toZone)
-    for _, trans in ipairs(ActiveSea.NpcTransitions) do
+    for _, trans in ipairs(ActiveSea.Transitions) do
         if trans.FromZone == fromZone and trans.ToZone == toZone then
             return trans
         end
@@ -501,15 +628,29 @@ local function FindTransition(fromZone, toZone)
 end
 
 local function ExecuteTransition(trans, routeId)
+    SmartTravel.PhasePrefix = trans.Label .. " "
+
+    if trans.IsTouch then
+        return EnterTouchWarp(trans.Entry, false, function(p)
+            return GetZone(p) == trans.ToZone
+        end, routeId)
+    end
+
+    if not SmartTravel.MoveTo(trans.Entry, 10, false, false) or Router.SessionId ~= routeId then
+        return false
+    end
+
     local remote = ResolveRemote(trans.RemotePath)
     if not remote then
         SmartTravel.StatusText = "Loi: Thieu " .. trans.RemotePath
         return false
     end
 
-    SmartTravel.PhasePrefix = trans.Label .. " "
-    if not SmartTravel.MoveTo(trans.NpcPos, 10, false, false) or Router.SessionId ~= routeId then
-        return false
+    local rCheck = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if rCheck and (rCheck.Position - trans.Entry).Magnitude > 22 then
+        if not SmartTravel.MoveTo(trans.Entry, 10, false, false) or Router.SessionId ~= routeId then
+            return false
+        end
     end
 
     task.wait(0.25)
@@ -532,8 +673,7 @@ local function ExecuteTransition(trans, routeId)
         if Router.SessionId ~= routeId then return false end
         local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         if r and GetZone(r.Position) == trans.ToZone then
-            if trans.ToZone == "MainMap" then task.wait(0.4) end
-            return true
+            return SettleAfterWarp(routeId, Router.WarpSettleTime)
         end
         task.wait(0.05)
     end
@@ -551,16 +691,15 @@ local function FlyMainMapRoute(targetPos, routeId, finalLabel, keepHoverAtEnd)
         if Router.SessionId ~= routeId then return false end
 
         SmartTravel.PhasePrefix = string.format("[Cong %d/%d: %s] ", idx, #path, portal.Name)
+        local warped = EnterTouchWarp(portal.Entry, portal.AtAvoidZone, function(p)
+            return (p - portal.Entry).Magnitude > 1000
+        end, routeId)
 
-        if portal.AtAvoidZone then
-            if not SmartTravel.MoveTo(portal.Entry + Vector3.new(0, 42, 0), 3, false, false) or Router.SessionId ~= routeId then return false end
-            if not SmartTravel.MoveTo(portal.Entry - Vector3.new(0, 3, 0), 2, true, false) or Router.SessionId ~= routeId then return false end
-        else
-            if not SmartTravel.MoveTo(portal.Entry, 4, true, false) or Router.SessionId ~= routeId then return false end
+        if not warped then
+            local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if Router.SessionId ~= routeId or not h or h.Health <= 0 then return false end
+            break
         end
-
-        SmartTravel.StatusText = "Doi dich chuyen: " .. portal.Name
-        if not EnterAndWaitPortal(portal, routeId) then break end
     end
 
     if Router.SessionId ~= routeId then return false end
@@ -574,59 +713,106 @@ function Router.Stop()
     SmartTravel.Stop()
 end
 
-function Router.GoTo(targetPos, stopOnZoneEntry)
-    Router.Stop()
-    local routeId = Router.SessionId
-
-    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-    if not root then return end
+local function RunSingleAttempt(targetPos, stopOnZoneEntry, routeId)
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum or hum.Health <= 0 then
+        SmartTravel.StatusText = "Cho hoi sinh..."
+        return "DEAD"
+    end
 
     SmartTravel.StatusText = "Dang kiem tra dieu kien..."
     CheckUnlocks()
-    if Router.SessionId ~= routeId then return end
+    if Router.SessionId ~= routeId then return "CANCELLED" end
 
     local currentZone = GetZone(root.Position)
     local targetZone = GetZone(targetPos)
 
     local zoneCfg = ActiveSea.Zones[targetZone]
+    local useDirectBypass = false
     if zoneCfg then
         if zoneCfg.UnlockKey and not Router[zoneCfg.UnlockKey] then
-            SmartTravel.StatusText = zoneCfg.LockMsg or "Chua mo khoa khu vuc nay!"
-            return
+            if zoneCfg.FallbackDirect then
+                useDirectBypass = true
+            else
+                SmartTravel.StatusText = zoneCfg.LockMsg or "Chua mo khoa khu vuc nay!"
+                return "LOCKED"
+            end
         end
         EnsureZoneMapLoaded(targetZone, targetPos)
     end
 
-    if currentZone ~= targetZone and currentZone ~= "MainMap" then
-        local exitTrans = FindTransition(currentZone, "MainMap")
-        if not exitTrans or not ExecuteTransition(exitTrans, routeId) then
-            SmartTravel.PhasePrefix = ""
-            return
-        end
-        currentZone = "MainMap"
+    local curCfg = ActiveSea.Zones[currentZone]
+    if curCfg and curCfg.UnlockKey and not Router[curCfg.UnlockKey] and curCfg.FallbackDirect then
+        useDirectBypass = true
     end
 
-    if Router.SessionId ~= routeId then return end
+    if useDirectBypass then
+        return FlyMainMapRoute(targetPos, routeId, "[Bay chay] ", true)
+    end
 
-    -- Đích cuối cùng luôn bật keepHover = true (chỉ hạ xuống khi tắt nút gạt)
+    if currentZone ~= targetZone and currentZone ~= "MainMap" then
+        local exitTrans = FindTransition(currentZone, "MainMap")
+        if exitTrans and ExecuteTransition(exitTrans, routeId) then
+            currentZone = "MainMap"
+        else
+            return FlyMainMapRoute(targetPos, routeId, "[Bay chay] ", true)
+        end
+    end
+
+    if Router.SessionId ~= routeId then return "CANCELLED" end
+
     if targetZone == "MainMap" then
-        FlyMainMapRoute(targetPos, routeId, nil, true)
+        return FlyMainMapRoute(targetPos, routeId, nil, true)
     elseif currentZone == targetZone then
         SmartTravel.PhasePrefix = "[" .. targetZone .. "] "
-        SmartTravel.MoveTo(targetPos, nil, true, true)
+        return SmartTravel.MoveTo(targetPos, nil, true, true)
     else
         local enterTrans = FindTransition("MainMap", targetZone)
-        if enterTrans and FlyMainMapRoute(enterTrans.NpcPos, routeId, enterTrans.Label .. " ", false) then
+        if enterTrans and FlyMainMapRoute(enterTrans.Entry, routeId, enterTrans.Label .. " ", false) then
             if ExecuteTransition(enterTrans, routeId) then
                 local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
                 local holdPos = (stopOnZoneEntry and r) and r.Position or targetPos
                 SmartTravel.PhasePrefix = "[" .. targetZone .. "] "
-                SmartTravel.MoveTo(holdPos, stopOnZoneEntry and 5 or nil, true, true)
+                return SmartTravel.MoveTo(holdPos, stopOnZoneEntry and 5 or nil, true, true)
+            elseif enterTrans.IsTouch then
+                return FlyMainMapRoute(targetPos, routeId, "[Bay chay] ", true)
             end
         end
     end
 
-    SmartTravel.PhasePrefix = ""
+    return false
+end
+
+function Router.GoTo(targetPos, stopOnZoneEntry)
+    Router.Stop()
+    local routeId = Router.SessionId
+
+    while Router.SessionId == routeId and Router.IsToggleOnFn() do
+        local res = RunSingleAttempt(targetPos, stopOnZoneEntry, routeId)
+        SmartTravel.PhasePrefix = ""
+
+        if res == "LOCKED" or res == "DEAD" or res == "CANCELLED" then
+            break
+        elseif res == true then
+            while Router.SessionId == routeId and Router.IsToggleOnFn() and SmartTravel.IsFlying do
+                task.wait(0.25)
+            end
+            if Router.SessionId ~= routeId or not Router.IsToggleOnFn() then
+                break
+            end
+            local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if not hum or hum.Health <= 0 then
+                break
+            end
+        end
+
+        if Router.SessionId == routeId and Router.IsToggleOnFn() then
+            SmartTravel.StatusText = "Thu lai hanh trinh..."
+            task.wait(0.45)
+        end
+    end
 end
 
 -- ====================================================================
@@ -671,13 +857,12 @@ local unlockLbl = Instance.new("TextLabel")
 unlockLbl.Size = UDim2.new(1, -12, 0, 16)
 unlockLbl.Position = UDim2.fromOffset(6, 44)
 unlockLbl.BackgroundTransparency = 1
-unlockLbl.Text = (ActiveSea == SEA_3) and "Indra: ... | Sub: ... | Temple: ..." or (ActiveSea.Name .. " - San sang")
+unlockLbl.Text = "Dang kiem tra..."
 unlockLbl.TextColor3 = Color3.fromRGB(255, 210, 110)
 unlockLbl.Font = Enum.Font.GothamSemibold
 unlockLbl.TextSize = 11
 unlockLbl.Parent = frame
 
--- Thanh chỉnh tốc độ
 local speedLabel = Instance.new("TextLabel")
 speedLabel.Size = UDim2.new(1, -16, 0, 16)
 speedLabel.Position = UDim2.fromOffset(8, 64)
@@ -738,7 +923,6 @@ local c2 = UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
--- Dropdown chọn đảo
 local selectedSpot = ActiveSea.Islands[1]
 local dropdownOpen = false
 
@@ -773,8 +957,8 @@ local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 3)
 layout.Parent = dropList
 
--- Nút gạt qua lại (Toggle Switch) nằm dưới Dropdown
 local isToggleOn = false
+Router.IsToggleOnFn = function() return isToggleOn end
 
 local toggleRow = Instance.new("TextButton")
 toggleRow.Size = UDim2.new(1, -16, 0, 36)
@@ -861,7 +1045,6 @@ for _, spot in ipairs(ActiveSea.Islands) do
     b.MouseButton1Click:Connect(function()
         selectedSpot = spot
         ToggleDropdown(false)
-        -- Nếu nút gạt đang bật thì tự bay luôn sang đảo vừa chọn
         if isToggleOn then
             task.spawn(Router.GoTo, selectedSpot[2], selectedSpot[3])
         end
@@ -873,9 +1056,18 @@ toggleRow.MouseButton1Click:Connect(function()
     SetToggleState(not isToggleOn, false)
 end)
 
-local charConn = LocalPlayer.CharacterAdded:Connect(function()
+local charConn = LocalPlayer.CharacterAdded:Connect(function(newChar)
     Router.Stop()
-    SetToggleState(false, true)
+    if not isToggleOn then return end
+    SmartTravel.StatusText = "Dang hoi sinh..."
+    local r = newChar:WaitForChild("HumanoidRootPart", 10)
+    local h = newChar:WaitForChild("Humanoid", 10)
+    if r and h then
+        task.wait(0.6)
+        if isToggleOn and gui.Parent then
+            task.spawn(Router.GoTo, selectedSpot[2], selectedSpot[3])
+        end
+    end
 end)
 
 gui.Destroying:Connect(function()
@@ -897,6 +1089,15 @@ task.spawn(function()
             unlockLbl.TextColor3 = (Router.IndraUnlocked or Router.TikiUnlocked or Router.TempleUnlocked)
                 and Color3.fromRGB(115, 235, 145)
                 or Color3.fromRGB(255, 140, 120)
+        elseif ActiveSea == SEA_2 then
+            unlockLbl.Text = string.format("Lv.%d | Cursed Ship: %s",
+                Router.PlayerLevel,
+                Router.CursedShipUnlocked and "MO (>=1000)" or "KHOA (Bay chay)")
+            unlockLbl.TextColor3 = Router.CursedShipUnlocked
+                and Color3.fromRGB(115, 235, 145)
+                or Color3.fromRGB(255, 195, 110)
+        else
+            unlockLbl.Text = "Sea 1 - San sang"
         end
         task.wait(0.1)
     end
